@@ -55,8 +55,17 @@ public sealed record AttributeDefinition(string Name, string Label, AttributeTyp
             : this with { Label = string.IsNullOrWhiteSpace(Label) ? Name : Label.Trim(), Options = Options ?? "", Icon = icon };
     }
 
-    public static IEnumerable<AttributeDefinition> Sort(IEnumerable<AttributeDefinition> list) =>
-        list.OrderBy(d => d.Label, StringComparer.CurrentCultureIgnoreCase).ThenBy(d => d.Name, StringComparer.Ordinal);
+    /// <summary>
+    /// Alle Attribute in der Reihenfolge für Detailbereich, Tabelle und Pflege: zuerst die vorgegebenen, dann die individuellen.
+    /// Eine von Hand festgelegte Reihenfolge erkennt man daran, dass alle vorgegebenen am Anfang der Liste stehen; sonst gilt je Gruppe das Alphabet.
+    /// </summary>
+    public static List<AttributeDefinition> Ordered(IReadOnlyList<AttributeDefinition> list)
+    {
+        if (list.Count(d => d.IsStandard) == Standard.Count && list.Take(Standard.Count).All(d => d.IsStandard)) return list.ToList();
+        IEnumerable<AttributeDefinition> ByLabel(IEnumerable<AttributeDefinition> part) =>
+            part.OrderBy(d => d.Label, StringComparer.CurrentCultureIgnoreCase).ThenBy(d => d.Name, StringComparer.Ordinal);
+        return ByLabel(Standard.Select(s => list.FirstOrDefault(d => d.Name == s.Name) ?? s)).Concat(ByLabel(list.Where(d => !d.IsStandard))).ToList();
+    }
 
     /// <summary>
     /// Macht aus einer Bezeichnung einen Attributnamen, wie XML ihn erlaubt: „Kosten pro Jahr“ wird „Kosten_pro_Jahr“.
@@ -71,6 +80,25 @@ public sealed record AttributeDefinition(string Name, string Label, AttributeTyp
         if (name.Length == 0 || name.ToString().All(c => c == '_')) return "";
         if (!XmlConvert.IsStartNCNameChar(name[0]) || name.ToString().StartsWith("xml", StringComparison.OrdinalIgnoreCase)) name.Insert(0, '_');
         return name.ToString();
+    }
+
+    /// <summary>Lesbare Bezeichnung für ein gefundenes Attribut: „Kosten_pro_Jahr“ wird „Kosten pro Jahr“, „_note“ ist die Notiz von MindAtom.</summary>
+    public static string LabelFrom(string name)
+    {
+        if (name == "_note") return "Notiz";
+        string label = name.Replace('_', ' ').Trim();
+        return label.Length > 0 ? label : name;
+    }
+
+    /// <summary>Passender Typ für vorhandene Werte. Im Zweifel Text, damit kein Wert anders angezeigt wird, als er in der Datei steht.</summary>
+    public static AttributeType GuessType(IReadOnlyCollection<string> values)
+    {
+        if (values.All(v => v is "true" or "false")) return AttributeType.YesNo;
+        if (values.All(v => DateTime.TryParseExact(v, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))) return AttributeType.Date;
+        if (values.All(v => double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out double n)
+            && n.ToString("0.##########", CultureInfo.InvariantCulture) == v)) return AttributeType.Number;
+        if (values.All(v => Uri.TryCreate(v, UriKind.Absolute, out Uri? uri) && uri.Scheme is ("http" or "https" or "mailto"))) return AttributeType.Link;
+        return values.Any(v => v.Length > 60 || v.Contains('\n')) ? AttributeType.LongText : AttributeType.Text;
     }
 
     // ---------- Werte: in der Datei unabhängig von Sprache und Zeitzone, in der Oberfläche in der des Benutzers ----------

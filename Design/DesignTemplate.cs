@@ -1,10 +1,14 @@
+// bullworks-design/wpf: nicht im Projekt ändern, build.bat ersetzt diese Datei. Änderungen im Ordner bullworks-design machen.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 
-namespace BullBrainDump.Core;
+namespace Bullworks.Design;
+
+/// <summary>Einstellung für Hell und Dunkel; System folgt Windows.</summary>
+public enum AppTheme { System, Light, Dark }
 
 public readonly record struct Rgba(byte R, byte G, byte B, byte A);
 

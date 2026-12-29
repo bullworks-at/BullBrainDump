@@ -337,7 +337,7 @@ public sealed class Workspace
     }
 
     /// <summary>Hängt Punkte unter den ausgewählten Punkt. Unbekannte Kategorien kommen in die Liste.</summary>
-    public void Paste(IReadOnlyList<Topic> topics, IEnumerable<Category> categories)
+    public void Paste(IReadOnlyList<Topic> topics, IEnumerable<Category> categories, IEnumerable<AttributeDefinition> attributes)
     {
         if (Primary is not Topic target || topics.Count == 0 || target.Level + topics.Max(t => t.Height) > Topic.MaxLevels) return;
         Edit(() =>
@@ -346,7 +346,9 @@ public sealed class Workspace
                 if (topics.Any(t => t.Branch().Any(b => b.HasCategory(c.Name))) && Document.FindCategory(c.Name) == null) Document.Categories.Add(c);
             target.Collapsed = false;
             foreach (Topic t in topics) target.Add(t);
+            Document.Attributes.AddRange(attributes.Where(a => !a.IsStandard && Document.Attributes.All(d => d.Name != a.Name)).ToList());
             Document.CollectCategories();
+            Document.CollectAttributes();
         });
         SetSelection(topics);
         SelectionChanged?.Invoke();
@@ -375,6 +377,11 @@ public sealed class Workspace
                 else if (!t.HasCategory(stored)) t.Categories.Add(stored);
             }
         });
+    }
+
+    public void ClearCategories(Topic topic)
+    {
+        if (topic.Categories.Count > 0) Edit(topic.Categories.Clear);
     }
 
     public void AddCategory(Category category)

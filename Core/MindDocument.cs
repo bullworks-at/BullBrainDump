@@ -55,6 +55,27 @@ public sealed class MindDocument
                 t.Categories[i] = EnsureCategory(t.Categories[i]).Name;
     }
 
+    /// <summary>So viele neu gefundene Attribute kommen gleich in den Detailbereich; bei mehr stehen sie vorerst nur ausgeblendet in der Liste.</summary>
+    private const int MaxNewVisible = 30;
+
+    /// <summary>
+    /// Nimmt individuelle Attribute, die nur an Punkten stehen, in die Liste auf, zum Beispiel aus einem anderen Programm. Der Typ richtet sich nach den Werten.
+    /// </summary>
+    public void CollectAttributes()
+    {
+        HashSet<string> known = Attributes.Concat(AttributeDefinition.Standard).Select(d => d.Name).ToHashSet();
+        var found = All().SelectMany(t => t.Extra)
+            .Where(a => !a.IsNamespaceDeclaration && a.Name.NamespaceName.Length == 0 && a.Value.Length > 0 && !known.Contains(a.Name.LocalName))
+            .GroupBy(a => a.Name.LocalName, a => a.Value).Where(g => OpmlFile.IsAllowed(g.Key)).ToList();
+        HashSet<string> labels = Attributes.Concat(AttributeDefinition.Standard).Select(d => d.Label).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+        foreach (var group in found)
+        {
+            string label = AttributeDefinition.LabelFrom(group.Key);
+            if (!labels.Add(label)) label = group.Key; // zwei gleiche Bezeichnungen wären nicht zu unterscheiden
+            Attributes.Add(new AttributeDefinition(group.Key, label, AttributeDefinition.GuessType(group.ToList()), found.Count <= MaxNewVisible));
+        }
+    }
+
     public void Detach(Topic topic)
     {
         if (topic.Parent != null) topic.Parent.Remove(topic);

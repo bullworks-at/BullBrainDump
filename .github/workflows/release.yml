@@ -1,0 +1,68 @@
+# Baut bei jedem Release BullBrainDump-Setup.exe (Mini-Setup), BullBrainDump.zip (holt sich das Setup) und BullBrainDump.exe und hängt sie an.
+# Von Hand gestartet (Actions, "Run workflow") baut er nur zur Probe, die Dateien liegen dann beim Lauf.
+name: Release
+
+on:
+  release:
+    types: [ published ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: BullBrainDump bauen
+        shell: pwsh
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = ([xml](Get-Content BullBrainDump.csproj)).SelectSingleNode('//Version').InnerText
+          if ($env:TAG -and $env:TAG.TrimStart('v', 'V') -ne $version) { throw "Tag $env:TAG passt nicht zur Version $version in BullBrainDump.csproj" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+          # Einzelne EXE ohne Setup (braucht installiertes .NET 10)
+          dotnet publish BullBrainDump.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish/einzeln
+          if ($LASTEXITCODE -ne 0) { throw 'Bauen fehlgeschlagen' }
+          # Für das Setup in einzelnen Dateien, siehe BullBrainDump.csproj
+          dotnet publish BullBrainDump.csproj -c Release -r win-x64 --self-contained false -p:DebugType=none -o publish/setup
+          if ($LASTEXITCODE -ne 0) { throw 'Bauen fehlgeschlagen' }
+          Compress-Archive -Path publish/setup/* -DestinationPath publish/BullBrainDump.zip -Force
+
+      - name: Setup bauen
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $orte = "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe"
+          $iscc = Get-ChildItem $orte -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = Get-ChildItem $orte -ErrorAction SilentlyContinue | Select-Object -First 1
+          }
+          if (-not $iscc) { throw 'ISCC.exe (Inno Setup) nicht gefunden' }
+          & $iscc.FullName "/DAppVersion=$env:VERSION" installer\BullBrainDump-Setup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup ist fehlgeschlagen' }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BullBrainDump
+          path: |
+            publish/einzeln/BullBrainDump.exe
+            publish/BullBrainDump.zip
+            installer/Output/BullBrainDump-Setup.exe
+
+      - name: An das Release hängen
+        if: github.event_name == 'release'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload $env:TAG publish/BullBrainDump.zip publish/einzeln/BullBrainDump.exe installer/Output/BullBrainDump-Setup.exe --clobber

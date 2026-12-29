@@ -25,6 +25,9 @@ public partial class CategoryPanel : UserControl
     /// <summary>Mit Esc geschlossen: zurück zur Karte.</summary>
     public event Action? Left;
 
+    /// <summary>Die Liste ist zugeklappt.</summary>
+    public event Action? Closed;
+
     public event Action? ManageRequested;
 
     public CategoryPanel(Workspace workspace, bool filters)
@@ -44,13 +47,17 @@ public partial class CategoryPanel : UserControl
         Refresh();
     }
 
-    /// <summary>Klappt die Liste auf und setzt den Cursor ins Suchfeld.</summary>
-    public void Open()
+    /// <summary>Klappt die Liste auf und setzt den Cursor ins Suchfeld. typed: gleich danach suchen.</summary>
+    public void Open(string typed = "")
     {
         if (!Box.IsEnabled) return;
+        Input.Text = typed;
+        Input.CaretIndex = typed.Length;
         Box.IsChecked = true;
         DropList.IsOpen = true;
     }
+
+    public void Close() => DropList.IsOpen = false;
 
     // ---------- Anzeige ----------
 
@@ -105,6 +112,7 @@ public partial class CategoryPanel : UserControl
         Box.IsChecked = false;
         Dispatcher.BeginInvoke(() => Box.IsHitTestVisible = true, DispatcherPriority.Input);
         Input.Clear();
+        Closed?.Invoke();
     }
 
     private void OnDropKey(object sender, KeyEventArgs e)

@@ -1,13 +1,13 @@
+// bullworks-design/wpf: nicht im Projekt ändern, build.bat ersetzt diese Datei. Änderungen im Ordner bullworks-design machen.
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
-using BullBrainDump.Core;
 using Microsoft.Win32;
 
-namespace BullBrainDump;
+namespace Bullworks.Design;
 
 /// <summary>
 /// Überträgt die Vorlage bullworks-design.css auf WPF: Aus --bw-ink wird die Ressource "bw-ink" usw.

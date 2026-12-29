@@ -7,17 +7,17 @@ using BullBrainDump.Core;
 
 namespace BullBrainDump.Views;
 
-/// <summary>Der Editor: Gliederung links, daneben die Karte mit dem andockbaren Detailbereich, unten die Fußzeile, dazu die gemeinsamen Tastenkürzel.</summary>
+/// <summary>Der Editor: Gliederung links, daneben Baumstruktur oder Tabelle mit dem andockbaren Detailbereich, unten die Fußzeile, dazu die gemeinsamen Tastenkürzel.</summary>
 public partial class EditorView : UserControl
 {
     private readonly Workspace _workspace;
     private readonly AppSettings _settings;
     private readonly MapView _map;
+    private readonly TableView _table;
     private readonly OutlineView _outline;
     private readonly DetailPanel _detail;
     private Box _resizeStart;
     private Point _resizeMouse;
-    private bool _showingZoom;
 
     public event Action? StartRequested;
     public event Action? SaveRequested;
@@ -32,12 +32,15 @@ public partial class EditorView : UserControl
         _settings = settings;
         InitializeComponent();
         _map = new MapView(workspace, settings);
+        _table = new TableView(workspace, settings);
         _outline = new OutlineView(workspace);
         _detail = new DetailPanel(workspace);
         MapHost.Content = _map;
+        TableHost.Content = _table;
         OutlineHost.Content = _outline;
         DetailHost.Content = _detail;
         _map.ContextMenu = BuildMenu();
+        _table.ContextMenu = BuildMenu(inTable: true);
         _outline.ContextMenu = BuildMenu();
 
         OutlineColumn.MaxWidth = 900;
@@ -48,13 +51,13 @@ public partial class EditorView : UserControl
         };
         WireDetail();
         var filter = new CategoryPanel(workspace, filters: true);
-        filter.Left += () => _map.Focus();
+        filter.Left += () => FocusMain();
         FilterHost.Content = filter;
 
-        _map.ZoomChanged += ShowZoom;
-        ShowZoom();
+        PlaceView();
         _map.ChildRequested += AddChild;
-        _outline.EditRequested += topic => _map.StartEdit(topic);
+        _table.ManageRequested += () => SettingsRequested?.Invoke(_workspace.Primary?.Categories.FirstOrDefault());
+        _outline.EditRequested += topic => StartEdit(topic);
         _map.KeyDown += (_, e) => OnTopicKey(e, inMap: true);
         _map.KeyUp += (_, e) =>
         {
@@ -63,6 +66,7 @@ public partial class EditorView : UserControl
             e.Handled = true;
         };
         _outline.PreviewKeyDown += (_, e) => OnTopicKey(e, inMap: false);
+        _table.PreviewKeyDown += (_, e) => OnTableKey(e);
         workspace.Changed += Refresh;
         workspace.SelectionChanged += Refresh;
         Refresh();
@@ -73,7 +77,7 @@ public partial class EditorView : UserControl
     {
         SearchBox.Text = _workspace.Query;
         _map.ShowStart();
-        _map.Focus();
+        FocusMain();
     }
 
     /// <summary>Nach den Eigenschaften: geänderte Darstellung übernehmen.</summary>
@@ -81,10 +85,52 @@ public partial class EditorView : UserControl
     {
         _map.ResetLooks();
         PlaceDetail();
-        _map.Focus();
+        FocusMain();
     }
 
-    public void CommitEdit() => _map.CommitEdit();
+    public void CommitEdit()
+    {
+        _map.CommitEdit();
+        _table.CommitEdit();
+    }
+
+    // ---------- Hauptbereich: Baumstruktur oder Tabelle ----------
+
+    private bool TableShown => _settings.TableVisible;
+
+    private void ShowTable(bool table)
+    {
+        CommitEdit();
+        _settings.TableVisible = table;
+        PlaceView();
+        UpdateLayout();
+        // In der Tabelle sind auch Punkte aus eingeklappten Zweigen wählbar, auf der Karte wäre die Auswahl sonst unsichtbar
+        if (!table && _workspace.Selected.Count == 1) _workspace.Select(_workspace.Primary!);
+        FocusMain();
+    }
+
+    private void PlaceView()
+    {
+        // Die Karte bleibt nur verborgen und behält so ihre Größe und ihren Ausschnitt
+        MapHost.Visibility = TableShown ? Visibility.Hidden : Visibility.Visible;
+        TableHost.Visibility = TableShown ? Visibility.Visible : Visibility.Collapsed;
+        ViewButton.Content = TableShown ? "Baumstruktur" : "Tabellen Ansicht";
+        ViewButton.ToolTip = TableShown ? "Im Hauptbereich die Baumstruktur zeigen (F5)" : "Im Hauptbereich alle Punkte als Tabelle zeigen (F5)";
+        Footer.Target = TableShown ? _table : _map;
+        PlaceDetail();
+    }
+
+    private void FocusMain()
+    {
+        if (TableShown) _table.FocusSelection();
+        else _map.Focus();
+    }
+
+    private void StartEdit(Topic topic, bool isNew = false)
+    {
+        if (TableShown) _table.StartEdit(topic, isNew: isNew);
+        else _map.StartEdit(topic, isNew);
+    }
 
     // ---------- Strukturbereich links: Suche und Gliederung ----------
 
@@ -93,7 +139,7 @@ public partial class EditorView : UserControl
         bool hadFocus = OutlineArea.IsKeyboardFocusWithin;
         _settings.OutlineVisible = visible;
         PlaceOutline();
-        if (!visible && hadFocus) _map.Focus();
+        if (!visible && hadFocus) FocusMain();
     }
 
     private void PlaceOutline()
@@ -109,7 +155,7 @@ public partial class EditorView : UserControl
 
     private void WireDetail()
     {
-        _detail.Categories.Left += () => _map.Focus();
+        _detail.Categories.Left += () => FocusMain();
         _detail.Categories.ManageRequested += () => SettingsRequested?.Invoke(_workspace.Primary?.Categories.FirstOrDefault());
         _detail.CloseRequested += () => ShowDetail(false);
         _detail.PlaceChosen += place =>
@@ -151,7 +197,7 @@ public partial class EditorView : UserControl
     {
         _settings.Detail.Visible = visible;
         PlaceDetail();
-        if (!visible) _map.Focus();
+        if (!visible) FocusMain();
     }
 
     /// <summary>Setzt den Detailbereich an seinen Platz. An einem Rand rückt die Karte zur Seite.</summary>
@@ -159,8 +205,12 @@ public partial class EditorView : UserControl
     {
         double width = Area.ActualWidth, height = Area.ActualHeight;
         DetailLayout detail = _settings.Detail;
-        DetailToggle.IsChecked = detail.Visible;
-        DetailHost.Visibility = detail.Visible ? Visibility.Visible : Visibility.Collapsed;
+        // In der Tabelle werden die Werte direkt bearbeitet
+        bool visible = detail.Visible && !TableShown;
+        DetailToggle.IsEnabled = !TableShown;
+        DetailToggle.IsChecked = visible;
+        DetailToggle.ToolTip = TableShown ? "In der Tabellen Ansicht bearbeitest du die Werte direkt in der Tabelle" : "Detailbereich ein- oder ausblenden (F4)";
+        DetailHost.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         if (width < 1 || height < 1) return;
 
         Box b = detail.Bounds(width, height);
@@ -169,7 +219,7 @@ public partial class EditorView : UserControl
         DetailHost.Width = b.Width;
         DetailHost.Height = b.Height;
         _detail.Adapt(detail, b.Width);
-        MapArea.Margin = !detail.Visible || !detail.IsEdge ? new Thickness() : detail.Place switch
+        MapArea.Margin = !visible || !detail.IsEdge ? new Thickness() : detail.Place switch
         {
             DetailPlace.Top => new Thickness(0, b.Height, 0, 0),
             DetailPlace.Bottom => new Thickness(0, 0, 0, b.Height),
@@ -177,7 +227,7 @@ public partial class EditorView : UserControl
             _ => new Thickness(0, 0, b.Width, 0),
         };
         double bar = FilterBar.IsVisible ? FilterBar.ActualHeight : 0;
-        _map.Covered = detail.Visible && !detail.IsEdge ? new Rect(b.X0, b.Y0 - bar, b.Width, b.Height) : null;
+        _map.Covered = visible && !detail.IsEdge ? new Rect(b.X0, b.Y0 - bar, b.Width, b.Height) : null;
     }
 
     /// <summary>So läge der Bereich, wenn er jetzt losgelassen würde.</summary>
@@ -206,16 +256,6 @@ public partial class EditorView : UserControl
 
     // ---------- Anzeige ----------
 
-    private void ShowZoom()
-    {
-        _showingZoom = true;
-        ZoomSlider.Value = _map.SliderValue;
-        if (!ZoomBox.IsKeyboardFocused) ZoomBox.Text = $"{_map.Zoom * 100:0} %";
-        FitAllButton.IsChecked = _map.FitMode == FitMode.All;
-        FitWidthButton.IsChecked = _map.FitMode == FitMode.Width;
-        _showingZoom = false;
-    }
-
     private void Refresh()
     {
         UndoButton.IsEnabled = _workspace.CanUndo;
@@ -231,9 +271,8 @@ public partial class EditorView : UserControl
         }
 
         int all = _workspace.Document.All().Count(), selected = _workspace.Selected.Count;
-        StatusText.Text = $"{all} {(all == 1 ? "Punkt" : "Punkte")}" + (selected > 1 ? $"  ·  {selected} ausgewählt" : "")
-            + $"  ·  {_workspace.FilePath ?? "noch nicht gespeichert"}" + (_workspace.IsDirty && _workspace.FilePath != null ? "  ·  geändert" : "");
-        StatusText.ToolTip = _workspace.FilePath;
+        Footer.Status($"{all} {(all == 1 ? "Punkt" : "Punkte")}" + (selected > 1 ? $"  ·  {selected} ausgewählt" : "")
+            + $"  ·  {_workspace.FilePath ?? "noch nicht gespeichert"}" + (_workspace.IsDirty && _workspace.FilePath != null ? "  ·  geändert" : ""));
 
         SearchPlaceholder.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         HitText.Text = _workspace.Query.Length == 0 ? "" : $"{_workspace.HitNumber} / {_workspace.Hits.Count}";
@@ -243,25 +282,25 @@ public partial class EditorView : UserControl
 
     private void AddChild()
     {
-        _map.CommitEdit();
-        if (_workspace.Primary is Topic topic) _map.StartEdit(_workspace.AddChild(topic), isNew: true);
+        CommitEdit();
+        if (_workspace.Primary is Topic topic) StartEdit(_workspace.AddChild(topic), isNew: true);
     }
 
     private void AddSibling()
     {
-        _map.CommitEdit();
-        if (_workspace.Primary is Topic topic) _map.StartEdit(_workspace.AddSibling(topic), isNew: true);
+        CommitEdit();
+        if (_workspace.Primary is Topic topic) StartEdit(_workspace.AddSibling(topic), isNew: true);
     }
 
     private void AddRoot()
     {
-        _map.CommitEdit();
-        _map.StartEdit(_workspace.AddRoot(), isNew: true);
+        CommitEdit();
+        StartEdit(_workspace.AddRoot(), isNew: true);
     }
 
     private void Edit()
     {
-        if (_workspace.Primary is Topic topic) _map.StartEdit(topic);
+        if (_workspace.Primary is Topic topic) StartEdit(topic);
     }
 
     private void Delete()
@@ -277,7 +316,12 @@ public partial class EditorView : UserControl
 
     private void ChooseCategory()
     {
-        _map.CommitEdit();
+        CommitEdit();
+        if (TableShown)
+        {
+            _table.EditCategories();
+            return;
+        }
         if (!_settings.Detail.Visible) ShowDetail(true);
         UpdateLayout();
         _detail.Categories.Open();
@@ -294,7 +338,7 @@ public partial class EditorView : UserControl
         _workspace.SelectMany(_workspace.VisibleRoots.SelectMany(Visible).Where(_workspace.Matches));
     }
 
-    private ContextMenu BuildMenu()
+    private ContextMenu BuildMenu(bool inTable = false)
     {
         var menu = new ContextMenu();
         MenuItem Item(string text, Action action)
@@ -304,36 +348,58 @@ public partial class EditorView : UserControl
             menu.Items.Add(item);
             return item;
         }
-        MenuItem collapse = Item("Zweig einklappen (Leertaste)", ToggleCollapsed);
-        menu.Opened += (_, _) =>
+        if (!inTable)
         {
-            Topic? topic = _workspace.Primary;
-            collapse.Header = topic?.Collapsed == true ? "Zweig ausklappen (Leertaste)" : "Zweig einklappen (Leertaste)";
-            collapse.IsEnabled = topic is { Children.Count: > 0 } && !_workspace.IsFiltering;
-        };
-        menu.Items.Add(new Separator());
-        Item("Unterpunkt (Tab)", AddChild);
-        Item("Punkt danach (Enter)", AddSibling);
+            MenuItem collapse = Item("Zweig einklappen (Leertaste)", ToggleCollapsed);
+            menu.Opened += (_, _) =>
+            {
+                Topic? topic = _workspace.Primary;
+                collapse.Header = topic?.Collapsed == true ? "Zweig ausklappen (Leertaste)" : "Zweig einklappen (Leertaste)";
+                collapse.IsEnabled = topic is { Children.Count: > 0 } && !_workspace.IsFiltering;
+            };
+            menu.Items.Add(new Separator());
+        }
+        Item(inTable ? "Unterpunkt (Umschalt+Einfg)" : "Unterpunkt (Tab)", AddChild);
+        Item(inTable ? "Punkt danach (Einfg)" : "Punkt danach (Enter)", AddSibling);
         Item("Neuer Hauptpunkt", AddRoot);
         menu.Items.Add(new Separator());
-        Item("Ganzen Zweig auswählen (Umschalt+Klick)", () =>
+        Item(inTable ? "Ganzen Zweig auswählen" : "Ganzen Zweig auswählen (Umschalt+Klick)", () =>
         {
-            if (_workspace.Primary is Topic topic) _map.SelectBranch(topic);
+            if (_workspace.Primary is not Topic topic) return;
+            if (inTable) _workspace.SelectMany(topic.Branch().Where(_workspace.Matches).Reverse()); // der Punkt selbst zuletzt, er bleibt der maßgebliche
+            else _map.SelectBranch(topic);
         });
-        Item("In die Mitte rücken", _map.ShowSelection);
+        if (!inTable) Item("In die Mitte rücken", _map.ShowSelection);
         menu.Items.Add(new Separator());
-        Item("Ausschneiden (Strg+X)", Cut);
-        Item("Kopieren (Strg+C)", () => MapClipboard.Copy(_workspace));
-        Item("Löschen (Entf)", Delete);
+        Item(inTable ? "Zweig ausschneiden" : "Ausschneiden (Strg+X)", Cut);
+        Item(inTable ? "Zweig kopieren" : "Kopieren (Strg+C)", () => MapClipboard.Copy(_workspace));
+        Item(inTable ? "Zweig löschen (Strg+Entf)" : "Löschen (Entf)", Delete);
         return menu;
     }
 
     // ---------- Tastatur ----------
 
+    /// <summary>Tasten für ganze Punkte in der Tabelle; die für einzelne Zellen behandelt sie selbst.</summary>
+    private void OnTableKey(KeyEventArgs e)
+    {
+        if (_table.IsEditing) return;
+        switch (e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers)
+        {
+            case (Key.Up, ModifierKeys.Alt): _workspace.MoveSelected(-1); break;
+            case (Key.Down, ModifierKeys.Alt): _workspace.MoveSelected(1); break;
+            case (Key.Insert, ModifierKeys.None): AddSibling(); break;
+            case (Key.Insert, ModifierKeys.Shift): AddChild(); break;
+            case (Key.Delete, ModifierKeys.Control): Delete(); break;
+            case (Key.Escape, ModifierKeys.None) when _workspace.IsFiltering: _workspace.ClearFilter(); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
     /// <summary>Tasten für den ausgewählten Punkt, in Karte und Gliederung gleich.</summary>
     private void OnTopicKey(KeyEventArgs e, bool inMap)
     {
-        if (_map.IsEditing) return;
+        if (_map.IsEditing || _table.IsEditing) return;
         bool control = Keyboard.Modifiers.HasFlag(ModifierKeys.Control), alt = Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
         switch (key)
@@ -380,7 +446,13 @@ public partial class EditorView : UserControl
         }
         if (e.Key == Key.F4 && Keyboard.Modifiers == ModifierKeys.None)
         {
-            ShowDetail(!_settings.Detail.Visible);
+            if (!TableShown) ShowDetail(!_settings.Detail.Visible);
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            ShowTable(!TableShown);
             e.Handled = true;
             return;
         }
@@ -393,7 +465,7 @@ public partial class EditorView : UserControl
             case Key.Z when !inText: _workspace.Undo(); break;
             case Key.Y when !inText: _workspace.Redo(); break;
             case Key.F:
-                _map.CommitEdit();
+                CommitEdit();
                 if (!_settings.OutlineVisible)
                 {
                     ShowOutline(true); // die Suche steht im Strukturbereich
@@ -405,10 +477,6 @@ public partial class EditorView : UserControl
             case Key.K:
                 ChooseCategory();
                 break;
-            case Key.D0 or Key.NumPad0: _map.Fit(FitMode.Width); break;
-            case Key.OemPlus or Key.Add: _map.ZoomStep(1); break;
-            case Key.OemMinus or Key.Subtract: _map.ZoomStep(-1); break;
-            case Key.D1 or Key.NumPad1: _map.ZoomTo(1); break;
             default: return;
         }
         e.Handled = true;
@@ -428,7 +496,7 @@ public partial class EditorView : UserControl
         else if (e.Key == Key.Escape)
         {
             SearchBox.Clear();
-            _map.Focus();
+            FocusMain();
         }
         else return;
         e.Handled = true;
@@ -444,44 +512,21 @@ public partial class EditorView : UserControl
 
     private void OnUndo(object sender, RoutedEventArgs e)
     {
-        _map.CommitEdit();
+        CommitEdit();
         _workspace.Undo();
-        _map.Focus();
+        FocusMain();
     }
 
     private void OnRedo(object sender, RoutedEventArgs e)
     {
         _workspace.Redo();
-        _map.Focus();
-    }
-
-    private void OnFitAll(object sender, RoutedEventArgs e) => _map.Fit(FitMode.All);
-    private void OnFitWidth(object sender, RoutedEventArgs e) => _map.Fit(FitMode.Width);
-    private void OnHand(object sender, RoutedEventArgs e) => _map.HandMode = HandButton.IsChecked == true;
-    private void OnZoomIn(object sender, RoutedEventArgs e) => _map.ZoomStep(1);
-    private void OnZoomOut(object sender, RoutedEventArgs e) => _map.ZoomStep(-1);
-    private void OnZoomReset(object sender, RoutedEventArgs e) => _map.ZoomTo(1);
-
-    private void OnZoomSlider(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (!_showingZoom && _map != null) _map.ZoomTo(MapView.FromSlider(e.NewValue));
-    }
-
-    private void OnZoomKey(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter) return;
-        e.Handled = true;
-        _map.Focus(); // beim Verlassen des Felds gilt der Wert
-    }
-
-    private void OnZoomEntered(object sender, KeyboardFocusChangedEventArgs e)
-    {
-        if (double.TryParse(ZoomBox.Text.Replace("%", "").Trim(), out double percent) && percent > 0) _map.ZoomTo(percent / 100);
-        ShowZoom();
+        FocusMain();
     }
 
     private void OnSettings(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke(null);
     private void OnOutlineToggle(object sender, RoutedEventArgs e) => ShowOutline(OutlineToggle.IsChecked == true);
+    private void OnTestO365(object sender, RoutedEventArgs e) => new O365Window(Window.GetWindow(this)!, _settings).ShowDialog();
+    private void OnViewToggle(object sender, RoutedEventArgs e) => ShowTable(!TableShown);
     private void OnDetailToggle(object sender, RoutedEventArgs e) => ShowDetail(DetailToggle.IsChecked == true);
     private void OnExpandAll(object sender, RoutedEventArgs e) => _workspace.SetCollapsed(_workspace.Document.All(), false);
     private void OnCollapseAll(object sender, RoutedEventArgs e) => _workspace.SetCollapsed(_workspace.Document.All(), true);

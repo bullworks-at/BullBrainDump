@@ -4,10 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Bullworks.Design;
 
 namespace BullBrainDump.Core;
-
-public enum AppTheme { System, Light, Dark }
 
 /// <summary>Wie Kategorien auf der Karte stehen.</summary>
 public enum CategoryDisplay { IconAndName, IconAndLabel, IconOnly }
@@ -22,6 +21,12 @@ public sealed class AppSettings
     public double OutlineWidth { get; set; } = 320;
     public bool OutlineVisible { get; set; } = true;
     public DetailLayout Detail { get; set; } = new();
+
+    /// <summary>Im Hauptbereich steht die Tabelle statt der Baumstruktur.</summary>
+    public bool TableVisible { get; set; }
+
+    /// <summary>Von Hand geänderte Spaltenbreiten der Tabelle, nach dem Namen des Attributs in der Datei.</summary>
+    public Dictionary<string, double> TableWidths { get; set; } = new();
     public CategoryDisplay CategoryDisplay { get; set; } = CategoryDisplay.IconAndName;
 
     /// <summary>Kategorien, mit denen neue Karten beginnen.</summary>
@@ -29,6 +34,10 @@ public sealed class AppSettings
 
     /// <summary>Attribute, mit denen neue Karten beginnen.</summary>
     public List<AttributeDefinition> DefaultAttributes { get; set; } = new();
+
+    /// <summary>Zuletzt im Fenster „Test o365“ eingetragene Adressen.</summary>
+    public string TestListSite { get; set; } = "";
+    public string TestFileSite { get; set; } = "";
 
     public void AddRecent(string path)
     {
@@ -57,6 +66,9 @@ public static class SettingsStore
                 loaded.Recent = (loaded.Recent ?? new List<string>()).Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
                 if (!(loaded.OutlineWidth is >= 180 and <= 900)) loaded.OutlineWidth = 320;
                 if (loaded.Detail?.IsValid() != true) loaded.Detail = new DetailLayout();
+                loaded.TableWidths = (loaded.TableWidths ?? new Dictionary<string, double>()).Where(w => w.Value is >= 50 and <= 4000).ToDictionary(w => w.Key, w => w.Value);
+                loaded.TestListSite ??= "";
+                loaded.TestFileSite ??= "";
                 if (!Enum.IsDefined(loaded.CategoryDisplay)) loaded.CategoryDisplay = CategoryDisplay.IconAndName;
                 loaded.DefaultAttributes = (loaded.DefaultAttributes ?? new List<AttributeDefinition>())
                     .Where(d => d?.Name != null && OpmlFile.IsAllowed(d.Name) && Enum.IsDefined(d.Type))

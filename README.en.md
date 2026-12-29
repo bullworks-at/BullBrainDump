@@ -2,6 +2,10 @@
 
 [Deutsche Version](README.md)
 
+> ## ⬇️ Install: download and run [BullBrainDump-Setup.exe](https://github.com/bullworks-at/BullBrainDump/releases/latest/download/BullBrainDump-Setup.exe)
+>
+> That is all, no admin rights needed. The setup fetches the latest version from GitHub and, if missing, .NET 10 from Microsoft.
+
 A Windows application (C#, WPF, .NET 10) for mind maps: get everything out of your head and onto a map. Map and outline sit side by side
 and always show the same state. Files are plain [OPML](https://opml.org/), an open format many other programs can read. The user
 interface is in German.
@@ -19,6 +23,17 @@ interface is in German.
 - Undo and redo, drag and drop, copy as indented text
 - Automatic backup, and a warning when another program has changed the file
 - Light and dark theme
+
+## Installing and updating
+
+Requires Windows 10 or 11 (64-bit) and an internet connection. The mini setup installs to `%LocalAppData%\Programs\BullBrainDump`. With the
+“.opml files” box ticked, a double-click opens them in BullBrainDump. If another program was already set for them in Windows, do this once:
+right-click the file → *Open with* → *Choose another app* → BullBrainDump → *Always*.
+
+To update, run the setup again; it always fetches the latest version. Maps and settings are kept. Uninstall under *Settings → Apps*.
+
+Windows warns about programs without a purchased certificate: “More info” → “Run anyway”. Only download the setup from the
+[releases page](https://github.com/bullworks-at/BullBrainDump/releases).
 
 ## Build and run
 
@@ -38,6 +53,7 @@ Double-click `build.bat`. The finished program is `publish\BullBrainDump.exe`. Y
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | F3 | Show or hide the outline on the left |
 | F4 | Show or hide the detail panel |
+| F5 | Switch the main area between the mind map and a table of all topics; in the table, type to replace a cell, F2 or Enter to edit it |
 | Ctrl+0 / Ctrl+1 | Fit width / 100 % |
 
 Ctrl+wheel zooms, the wheel alone scrolls, dragging the background (or holding Space) moves the view, dragging a topic moves it. Ctrl+click selects several topics,

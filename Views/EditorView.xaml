@@ -1,6 +1,7 @@
 <UserControl x:Class="BullBrainDump.Views.EditorView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:bw="clr-namespace:Bullworks.Design">
     <DockPanel>
         <!-- Werkzeugleiste -->
         <Border DockPanel.Dock="Top" Background="{DynamicResource bw-panel}" BorderBrush="{DynamicResource bw-line}" BorderThickness="0,0,0,1" Padding="8,6">
@@ -13,9 +14,11 @@
                 <Button x:Name="RedoButton" Content="&#xE7A6;" Style="{StaticResource ToolButton}" Click="OnRedo" ToolTip="Wiederholen (Strg+Y)" AutomationProperties.Name="Wiederholen" />
                 <Border Width="1" Margin="8,4" Background="{DynamicResource bw-line}" />
                 <ToggleButton x:Name="OutlineToggle" Style="{StaticResource FlatToggle}" Padding="10,4" Content="Struktur" Click="OnOutlineToggle" ToolTip="Strukturbereich links ein- oder ausblenden (F3)" />
+                <ToggleButton x:Name="DetailToggle" Style="{StaticResource FlatToggle}" Margin="6,0,0,0" Padding="10,4" Content="Details" Click="OnDetailToggle" ToolTipService.ShowOnDisabled="True" />
+                <Button x:Name="ViewButton" Margin="6,0,0,0" Padding="10,5" Click="OnViewToggle" />
+                <Button Content="Test o365" Margin="6,0,0,0" Padding="10,5" Click="OnTestO365" ToolTip="SharePoint-Liste und Excel-Datei mit Testzeilen anlegen" />
 
                 <Button DockPanel.Dock="Right" Content="&#xE713;" Style="{StaticResource ToolButton}" Click="OnSettings" ToolTip="Eigenschaften" AutomationProperties.Name="Eigenschaften" />
-                <ToggleButton x:Name="DetailToggle" DockPanel.Dock="Right" Style="{StaticResource FlatToggle}" Margin="0,0,6,0" Padding="10,4" Content="Details" Click="OnDetailToggle" ToolTip="Detailbereich ein- oder ausblenden (F4)" />
                 <Border DockPanel.Dock="Right" Width="1" Margin="8,4" Background="{DynamicResource bw-line}" />
                 <Button DockPanel.Dock="Right" Content="Alles zu" Padding="10,5" Click="OnCollapseAll" ToolTip="Alles bis auf die erste Ebene einklappen" />
                 <Button DockPanel.Dock="Right" Content="Alles auf" Padding="10,5" Margin="0,0,6,0" Click="OnExpandAll" ToolTip="Alles aufklappen" />
@@ -23,25 +26,7 @@
             </DockPanel>
         </Border>
 
-        <!-- Standard-Fußzeile der Designvorlage (fusszeile-ausschnitt.html), für WPF nachgebaut -->
-        <Border DockPanel.Dock="Bottom" Background="{DynamicResource bw-panel}" BorderBrush="{DynamicResource bw-line}" BorderThickness="0,1,0,0" Padding="12,2,8,2" MinHeight="31">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <ToggleButton x:Name="HandButton" Style="{StaticResource FooterButton}" Content="Verschieben" Click="OnHand"
-                                  ToolTip="Verschieben: mit der Maus ziehen (auch mit gedrückter Leertaste oder mittlerer Maustaste)" />
-                    <ToggleButton x:Name="FitAllButton" Style="{StaticResource FooterButton}" Content="Ganzer Bildschirm" Click="OnFitAll" ToolTip="Die Karte ganz einpassen" />
-                    <ToggleButton x:Name="FitWidthButton" Style="{StaticResource FooterButton}" Content="Seitenbreite" Click="OnFitWidth" ToolTip="Die Karte auf Seitenbreite einpassen (Strg+0)" />
-                    <Button Style="{StaticResource FlatButton}" Padding="7,2" Margin="2,0,0,0" Content="100 %" Click="OnZoomReset" ToolTip="Originalgröße (Strg+1)" />
-                    <Button Style="{StaticResource FlatButton}" Padding="7,2" Margin="2,0,0,0" Content="−" Click="OnZoomOut" ToolTip="Verkleinern (Strg+-)" AutomationProperties.Name="Verkleinern" />
-                    <Slider x:Name="ZoomSlider" Style="{StaticResource FooterSlider}" Width="130" Minimum="0" Maximum="100" LargeChange="5" VerticalAlignment="Center" Margin="2,0"
-                            ValueChanged="OnZoomSlider" AutomationProperties.Name="Zoom" />
-                    <Button Style="{StaticResource FlatButton}" Padding="7,2" Content="+" Click="OnZoomIn" ToolTip="Vergrößern (Strg++)" AutomationProperties.Name="Vergrößern" />
-                    <TextBox x:Name="ZoomBox" Width="64" Padding="3,1" Margin="2,0,0,0" TextAlignment="Right" VerticalAlignment="Center" KeyDown="OnZoomKey" LostKeyboardFocus="OnZoomEntered"
-                             ToolTip="Zoom in Prozent" AutomationProperties.Name="Zoom in Prozent" />
-                </StackPanel>
-                <TextBlock x:Name="StatusText" Foreground="{DynamicResource bw-muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
-            </DockPanel>
-        </Border>
+        <bw:ZoomFooter x:Name="Footer" DockPanel.Dock="Bottom" />
 
         <Grid>
             <Grid.ColumnDefinitions>
@@ -74,7 +59,10 @@
                             <TextBlock x:Name="FilterText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
                         </DockPanel>
                     </Border>
-                    <ContentControl x:Name="MapHost" Focusable="False" />
+                    <Grid>
+                        <ContentControl x:Name="MapHost" Focusable="False" />
+                        <ContentControl x:Name="TableHost" Focusable="False" Visibility="Collapsed" />
+                    </Grid>
                 </DockPanel>
                 <Canvas>
                     <ContentControl x:Name="DetailHost" Focusable="False" />

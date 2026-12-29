@@ -10,9 +10,15 @@
     <RootNamespace>BullBrainDump</RootNamespace>
     <AssemblyName>BullBrainDump</AssemblyName>
     <ApplicationIcon>Assets/BullBrainDump.ico</ApplicationIcon>
-    <Version>1.8.1</Version>
+    <Version>1.13.0</Version>
     <Company>bullworks-at</Company>
-    <DefaultItemExcludes>$(DefaultItemExcludes);publish/**;privat/**</DefaultItemExcludes>
+    <!-- Die EXE sucht .NET zuerst im Unterordner "dotnet" (legt BullBrainDump-Setup.exe an, wenn .NET 10 fehlt), dann das
+         installierte. Das wirkt nur ohne PublishSingleFile, deshalb baut der Workflow das Paket für das Setup aus einzelnen Dateien. -->
+    <AppHostDotNetSearch>AppRelative;EnvironmentVariable;Global</AppHostDotNetSearch>
+    <AppHostRelativeDotNet>dotnet</AppHostRelativeDotNet>
+    <!-- WebView2Loader.dll mit in die einzelne EXE packen -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DefaultItemExcludes>$(DefaultItemExcludes);publish/**;privat/**;installer/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,7 +26,13 @@
     <EmbeddedResource Include="Design/bullworks-design.css" LogicalName="bullworks-design.css" />
     <!-- Google Material Symbols, siehe Assets/Icons/LICENSE-material-symbols.txt -->
     <EmbeddedResource Include="Assets/Icons/material-symbols.txt.gz" LogicalName="material-symbols.txt.gz" />
+    <EmbeddedResource Include="Assets/o365-test.js" LogicalName="o365-test.js" />
     <Resource Include="Assets/BullBrainDump.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Edge-Ansicht für die Anmeldung mit dem Windows-Konto, siehe Views/O365Window.xaml.cs -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3856.49" />
   </ItemGroup>
 
 </Project>

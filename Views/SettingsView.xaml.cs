@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using BullBrainDump.Core;
+using Bullworks.Design;
 
 namespace BullBrainDump.Views;
 
@@ -93,8 +94,8 @@ public partial class SettingsView : UserControl
         int added = 0, updated = 0;
         if (AttributeTab.IsChecked == true)
         {
-            List<AttributeDefinition> source = map ? _workspace.Document.Attributes : _settings.DefaultAttributes;
-            List<AttributeDefinition> target = (map ? _settings.DefaultAttributes : _workspace.Document.Attributes).ToList();
+            List<AttributeDefinition> source = AttributeDefinition.Ordered(map ? _workspace.Document.Attributes : _settings.DefaultAttributes);
+            List<AttributeDefinition> before = AttributeDefinition.Ordered(map ? _settings.DefaultAttributes : _workspace.Document.Attributes), target = before.ToList();
             foreach (AttributeDefinition s in source)
             {
                 int index = target.FindIndex(t => t.Name == s.Name);
@@ -111,10 +112,14 @@ public partial class SettingsView : UserControl
                     updated++;
                 }
             }
+            // Auch die Reihenfolge übernehmen; was es nur im Ziel gibt, bleibt dahinter
+            List<string> order = source.Select(d => d.Name).ToList();
+            target = target.OrderBy(d => d.IsStandard ? 0 : 1).ThenBy(d => order.IndexOf(d.Name) is >= 0 and int i ? i : int.MaxValue).ToList();
+            bool moved = !target.Select(d => d.Name).SequenceEqual(before.Select(d => d.Name));
             if (map) _settings.DefaultAttributes = target;
-            else if (added + updated > 0) _workspace.SetDefinitions(target);
+            else if (!target.SequenceEqual(before)) _workspace.SetDefinitions(target);
             _workspace.EndMerge();
-            ReportCopy(added, updated);
+            ReportCopy(added, updated, moved && added == 0);
             return;
         }
         foreach (Category c in from.List.ToList())
@@ -134,8 +139,8 @@ public partial class SettingsView : UserControl
         ReportCopy(added, updated);
     }
 
-    private void ReportCopy(int added, int updated) =>
-        MessageBox.Show(Window.GetWindow(this)!, added + updated == 0 ? "Beide Listen sind schon gleich." : $"{added} hinzugefügt, {updated} aktualisiert.",
+    private void ReportCopy(int added, int updated, bool moved = false) =>
+        MessageBox.Show(Window.GetWindow(this)!, added + updated == 0 ? moved ? "Reihenfolge übernommen." : "Beide Listen sind schon gleich." : $"{added} hinzugefügt, {updated} aktualisiert.",
             "BullBrainDump", MessageBoxButton.OK, MessageBoxImage.Information);
 
     private void OnScope(object sender, RoutedEventArgs e) => ShowScope(null);
@@ -174,12 +179,20 @@ public partial class SettingsView : UserControl
         Done?.Invoke();
     }
 
+    /// <summary>Ein Klick neben die Felder beendet die Eingabe.</summary>
+    protected override void OnMouseDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (!e.Handled) Focus();
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
         if (e.Handled) return;
         bool control = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-        if (e.Key == Key.Escape) Finish();
+        if (e.Key == Key.Enter && e.OriginalSource is TextBox) Focus(); // Eingabe übernehmen und das Feld verlassen
+        else if (e.Key == Key.Escape) Finish();
         else if (_hasMap && control && e.Key == Key.Z) _workspace.Undo();
         else if (_hasMap && control && e.Key == Key.Y) _workspace.Redo();
         else return;

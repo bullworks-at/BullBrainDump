@@ -1,11 +1,12 @@
 <UserControl x:Class="BullBrainDump.Views.StartView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:bw="clr-namespace:Bullworks.Design">
     <DockPanel Margin="32">
         <DockPanel DockPanel.Dock="Top" LastChildFill="False">
             <TextBlock Text="BullBrainDump" Style="{StaticResource H1}" VerticalAlignment="Center" />
             <Button DockPanel.Dock="Right" Content="&#xE713;" Style="{StaticResource ToolButton}" Margin="12,0,0,0" Click="OnSettings" ToolTip="Eigenschaften" AutomationProperties.Name="Eigenschaften" />
-            <TextBlock x:Name="VersionText" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource bw-muted}" />
+            <bw:VersionBar x:Name="Version" DockPanel.Dock="Right" />
         </DockPanel>
         <TextBlock DockPanel.Dock="Top" Text="Alles aus dem Kopf in eine Karte." FontSize="16" Foreground="{DynamicResource bw-muted}" Margin="0,4,0,24" />
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,28">

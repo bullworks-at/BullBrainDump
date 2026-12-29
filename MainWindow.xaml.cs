@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using BullBrainDump.Core;
 using BullBrainDump.Views;
 using Microsoft.Win32;
+using Bullworks.Design;
 
 namespace BullBrainDump;
 
@@ -160,7 +161,7 @@ public partial class MainWindow : Window
         {
             switch (Ask($"„{_workspace.Name}“ wurde inzwischen von einem anderen Programm geändert.\n\n"
                         + "Ja: mit deiner Fassung überschreiben (der andere Stand wird aufgehoben)\n"
-                        + "Nein: deine Fassung unter einem neuen Namen speichern", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning))
+                        + "Nein: deine Fassung unter einem neuen Namen speichern", MessageBoxButton.YesNoCancel))
             {
                 case MessageBoxResult.Yes: break;
                 case MessageBoxResult.No: return SaveAs();
@@ -220,7 +221,8 @@ public partial class MainWindow : Window
         if (!_mapOpen) return true;
         CommitFields();
         if (!_workspace.IsDirty) return true;
-        switch (Ask($"Änderungen an „{_workspace.Name}“ speichern?", MessageBoxButton.YesNoCancel, MessageBoxImage.Question))
+        switch (Ask($"Änderungen an „{_workspace.Name}“ speichern?\n\nOhne Speichern gehen sie verloren.",
+                    MessageBoxButton.YesNoCancel, "Speichern", "Nicht speichern"))
         {
             case MessageBoxResult.Yes:
                 return Save();
@@ -238,7 +240,7 @@ public partial class MainWindow : Window
         if (_asking || !_mapOpen || !_workspace.FileChangedOutside()) return;
         string question = $"„{_workspace.Name}“ wurde außerhalb von BullBrainDump geändert. Neu laden?";
         if (_workspace.IsDirty) question += "\n\nDeine ungespeicherten Änderungen gehen dabei verloren. Mit „Nein“ behältst du deine Fassung.";
-        if (Ask(question, MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes) Open(_workspace.FilePath!);
+        if (Ask(question, MessageBoxButton.YesNo) == MessageBoxResult.Yes) Open(_workspace.FilePath!);
         else
         {
             _recovery.KeepOldVersion(_workspace.FilePath!); // den fremden Stand aufheben, bevor er später überschrieben wird
@@ -270,7 +272,7 @@ public partial class MainWindow : Window
         {
             string name = map.OriginalPath != null ? Path.GetFileNameWithoutExtension(map.OriginalPath) : "Neue Karte";
             MessageBoxResult answer = Ask($"BullBrainDump wurde nicht normal beendet.\n\nUngespeicherte Fassung von „{name}“ vom {map.Time:dd.MM.yyyy HH:mm} wiederherstellen?\n\n"
-                + "Nein löscht diese Sicherung, Abbrechen fragt beim nächsten Start wieder.", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                + "Nein löscht diese Sicherung, Abbrechen fragt beim nächsten Start wieder.", MessageBoxButton.YesNoCancel);
             if (answer == MessageBoxResult.Cancel) continue;
             if (answer == MessageBoxResult.No)
             {
@@ -298,12 +300,12 @@ public partial class MainWindow : Window
 
     // ---------- Fenster ----------
 
-    private MessageBoxResult Ask(string text, MessageBoxButton buttons, MessageBoxImage image)
+    private MessageBoxResult Ask(string text, MessageBoxButton buttons, string yes = "Ja", string no = "Nein")
     {
         _asking = true;
         try
         {
-            return MessageBox.Show(this, text, "BullBrainDump", buttons, image);
+            return MessageDialog.Show(this, text, buttons, yes, no);
         }
         finally
         {
@@ -312,7 +314,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Warn(string text) => Ask(text, MessageBoxButton.OK, MessageBoxImage.Warning);
+    private void Warn(string text) => Ask(text, MessageBoxButton.OK);
 
     private void OnDrop(object sender, DragEventArgs e)
     {

@@ -22,7 +22,7 @@ public partial class StartView : UserControl
     {
         _settings = settings;
         InitializeComponent();
-        VersionText.Text = "Version " + Assembly.GetExecutingAssembly().GetName().Version?.ToString(3);
+        Version.Show(Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "", "https://github.com/bullworks-at/BullBrainDump");
     }
 
     public void Refresh()

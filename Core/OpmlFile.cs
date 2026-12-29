@@ -68,6 +68,7 @@ public static class OpmlFile
         if (doc.Roots.Count == 0) doc.Roots.Add(new Topic(string.IsNullOrEmpty(doc.Title) ? "Neue Karte" : doc.Title));
         if (string.IsNullOrEmpty(doc.Title) || doc.Title == doc.Roots[0].Text) doc.Title = null;
         doc.CollectCategories();
+        doc.CollectAttributes();
         ApplyExpansion(doc, expansion);
         return doc;
     }

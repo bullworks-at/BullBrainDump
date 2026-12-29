@@ -9,18 +9,17 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using BullBrainDump.Core;
+using Bullworks.Design;
 
 namespace BullBrainDump.Views;
-
-public enum FitMode { None, All, Width }
 
 /// <summary>
 /// Die Karte. Punkte und Linien werden selbst gezeichnet, damit auch große Karten flüssig bleiben;
 /// nur zum Bearbeiten liegt ein Textfeld über dem Punkt.
 /// </summary>
-public sealed class MapView : Grid
+public sealed class MapView : Grid, IZoomTarget
 {
-    private const double MinZoom = 0.1, MaxZoom = 4, ToggleSpace = 24, TextWidth = 340, TagGap = 6;
+    private const double ToggleSpace = 24, TextWidth = 340, TagGap = 6;
     private const int MaxTags = 3;
 
     private sealed record Pill(FormattedText? Text, string Color, string Icon, double Width);
@@ -42,14 +41,12 @@ public sealed class MapView : Grid
     private readonly DispatcherTimer _tipTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
     private MapLayout _layout = new();
     private Vector _offset = new(40, 40);
-    private double _zoom = 1, _fitLimit = MaxZoom;
-    private FitMode _fit;
-    private Rect? _covered;
+    private double _zoom = 1;
     private string _filterKey = "";
-    private (Vector Offset, double Zoom, FitMode Fit)? _beforeFilter;
+    private (Vector Offset, double Zoom)? _beforeFilter;
 
     private Topic? _hover, _editing, _anchor;
-    private bool _editingNew, _ownSelection, _hand, _space, _spaceUsed;
+    private bool _editingNew, _ownSelection, _space, _spaceUsed;
 
     // Maus: ziehen verschiebt die Ansicht oder Punkte
     private Point _down, _last;
@@ -94,7 +91,6 @@ public sealed class MapView : Grid
         };
         ThemeManager.Changed += ResetLooks;
         Loaded += (_, _) => ResetLooks();
-        SizeChanged += (_, _) => ApplyFit();
         LostKeyboardFocus += (_, _) => _space = false;
     }
 
@@ -168,7 +164,6 @@ public sealed class MapView : Grid
         if (_looks.Count > 2 * _layout.Nodes.Count + 500) _looks.Clear();
         if (_hover != null && _layout.Find(_hover) == null) SetHover(null);
         FollowFilter(oldOffset);
-        ApplyFit();
         InvalidateVisual();
     }
 
@@ -177,12 +172,12 @@ public sealed class MapView : Grid
     {
         string key = _workspace.IsFiltering ? string.Join(",", _workspace.Filter) + _workspace.FilterUncategorized : "";
         if (key == _filterKey) return;
-        if (_filterKey.Length == 0) _beforeFilter = (oldOffset, _zoom, _fit);
+        if (_filterKey.Length == 0) _beforeFilter = (oldOffset, _zoom);
         _filterKey = key;
         if (key.Length > 0) Fit(FitMode.All, 1);
-        else if (_beforeFilter is var (offset, zoom, fit))
+        else if (_beforeFilter is var (offset, zoom))
         {
-            (_offset, _zoom, _fit, _fitLimit) = (offset, zoom, fit, MaxZoom);
+            (_offset, _zoom) = (offset, zoom);
             _beforeFilter = null;
             ViewChanged();
             if (_workspace.Primary != null) Reveal(_workspace.Primary);
@@ -316,27 +311,20 @@ public sealed class MapView : Grid
     public void ShowStart()
     {
         _zoom = 1;
-        _fit = FitMode.None;
         if (_layout.Width + 80 <= ActualWidth && _layout.Height + 80 <= ActualHeight) Center();
         else if (_layout.Nodes.Count > 0) _offset = new Vector(32, ActualHeight / 2 - _layout.Nodes[0].MiddleY);
         if (_layout.Nodes.Count > 0) Uncover(_layout.Nodes[0]);
         ViewChanged();
     }
 
-    /// <summary>Welche Einpassung aktiv ist. Sie bleibt es, bis man selbst zoomt, und folgt Fenstergröße und Inhalt.</summary>
-    public FitMode FitMode => _fit;
+    /// <summary>„Ganzer Bildschirm“ und „Seitenbreite“ aus der Fußzeile: passt einmal ein, danach bleibt der Zoom.</summary>
+    public void Fit(FitMode mode) => Fit(mode, ZoomRange.Max);
 
-    /// <summary>„Ganzer Bildschirm“ und „Seitenbreite“ aus der Fußzeile der Designvorlage. limit: höchstens so stark vergrößern.</summary>
-    public void Fit(FitMode mode, double limit = MaxZoom)
+    /// <summary>limit: höchstens so stark vergrößern.</summary>
+    private void Fit(FitMode mode, double limit)
     {
         CommitEdit();
-        (_fit, _fitLimit) = (mode, limit);
-        ApplyFit();
-    }
-
-    private void ApplyFit()
-    {
-        if (_fit == FitMode.None || _layout.Nodes.Count == 0 || ActualWidth < 1 || ActualHeight < 1) return;
+        if (_layout.Nodes.Count == 0 || ActualWidth < 1 || ActualHeight < 1) return;
         const double space = 24;
         double middle = ToMap(new Point(0, ActualHeight / 2)).Y;
         // Liegt der Detailbereich in einer Ecke, zählt nur der freie Teil daneben, solange dort genug Platz ist
@@ -348,43 +336,16 @@ public sealed class MapView : Grid
             if (right - left < ActualWidth * 0.4) (left, right) = (0, ActualWidth);
         }
         double across = (right - left - 2 * space) / (_layout.Width + ToggleSpace), down = (ActualHeight - 2 * space) / _layout.Height;
-        _zoom = Math.Clamp(Math.Min(_fit == FitMode.All ? Math.Min(across, down) : across, _fitLimit), MinZoom, MaxZoom);
+        _zoom = ZoomRange.Clamp(Math.Min(mode == FitMode.All ? Math.Min(across, down) : across, limit));
         _offset = new Vector(left + (right - left - _layout.Width * _zoom) / 2, (ActualHeight - _layout.Height * _zoom) / 2);
         // Auf Seitenbreite bleibt die Höhe, auf die man gerade schaut
-        if (_fit == FitMode.Width && _layout.Height * _zoom > ActualHeight) _offset.Y = ActualHeight / 2 - Math.Clamp(middle, 0, _layout.Height) * _zoom;
+        if (mode == FitMode.Width && _layout.Height * _zoom > ActualHeight) _offset.Y = ActualHeight / 2 - Math.Clamp(middle, 0, _layout.Height) * _zoom;
         ViewChanged();
     }
 
     private void Center() => _offset = new Vector((ActualWidth - _layout.Width * _zoom) / 2, (ActualHeight - _layout.Height * _zoom) / 2);
 
-    public void ZoomBy(double factor) => ZoomAt(factor, new Point(ActualWidth / 2, ActualHeight / 2));
-
-    public void ZoomTo(double zoom) => ZoomBy(zoom / _zoom);
-
-    /// <summary>Zum nächsten Zehnerschritt.</summary>
-    public void ZoomStep(int direction)
-    {
-        double percent = Math.Round(_zoom * 100);
-        ZoomTo((direction > 0 ? Math.Floor(percent / 10) + 1 : Math.Ceiling(percent / 10) - 1) / 10);
-    }
-
-    // Der Regler geht von 0 bis 100 und hat 100 % in der Mitte, wie in Office
-    public static double FromSlider(double v) => v <= 50 ? MinZoom + (1 - MinZoom) * v / 50 : 1 + (MaxZoom - 1) * (v - 50) / 50;
-    public double SliderValue => _zoom <= 1 ? (_zoom - MinZoom) / (1 - MinZoom) * 50 : 50 + (_zoom - 1) / (MaxZoom - 1) * 50;
-
-    /// <summary>Verschieben: Ziehen bewegt überall die Ansicht, Punkte werden dabei nicht angefasst.</summary>
-    public bool HandMode
-    {
-        get => _hand;
-        set
-        {
-            _hand = value;
-            Cursor = null;
-            SetHover(null);
-        }
-    }
-
-    private bool Panning => _hand || _space;
+    public void ZoomTo(double zoom) => ZoomAt(zoom, new Point(ActualWidth / 2, ActualHeight / 2));
 
     /// <summary>Solange die Leertaste gedrückt ist, verschiebt Ziehen die Ansicht.</summary>
     public void PressSpace()
@@ -405,16 +366,7 @@ public sealed class MapView : Grid
     }
 
     /// <summary>Der Detailbereich liegt in einer Ecke über der Karte; dort soll kein ausgewählter Punkt verschwinden.</summary>
-    public Rect? Covered
-    {
-        get => _covered;
-        set
-        {
-            if (_covered == value) return;
-            _covered = value;
-            ApplyFit();
-        }
-    }
+    public Rect? Covered { get; set; }
 
     /// <summary>Rückt den ausgewählten Punkt in die Mitte.</summary>
     public void ShowSelection()
@@ -438,12 +390,11 @@ public sealed class MapView : Grid
         else _offset.Y += coverIsTop ? cover.Bottom - box.Top : cover.Top - box.Bottom;
     }
 
-    private void ZoomAt(double factor, Point fixedPoint)
+    private void ZoomAt(double zoom, Point fixedPoint)
     {
         CommitEdit();
-        _fit = FitMode.None;
         Point map = ToMap(fixedPoint);
-        _zoom = Math.Clamp(_zoom * factor, MinZoom, MaxZoom);
+        _zoom = ZoomRange.Clamp(zoom);
         _offset = new Vector(fixedPoint.X - map.X * _zoom, fixedPoint.Y - map.Y * _zoom);
         ViewChanged();
     }
@@ -570,9 +521,9 @@ public sealed class MapView : Grid
         if (e.ChangedButton != MouseButton.Left && e.ChangedButton != MouseButton.Middle) return;
         e.Handled = true;
 
-        if (e.ChangedButton == MouseButton.Middle || Panning || topic == null && ToggleAt(_down) == null)
+        if (e.ChangedButton == MouseButton.Middle || _space || topic == null && ToggleAt(_down) == null)
         {
-            if (e.ChangedButton == MouseButton.Left && e.ClickCount == 2 && !Panning) Fit(FitMode.All);
+            if (e.ChangedButton == MouseButton.Left && e.ClickCount == 2 && !_space) Fit(FitMode.All);
             else
             {
                 _panning = true;
@@ -650,7 +601,7 @@ public sealed class MapView : Grid
             InvalidateVisual();
             return;
         }
-        if (Panning)
+        if (_space)
         {
             Cursor = Cursors.SizeAll;
             return;
@@ -709,7 +660,7 @@ public sealed class MapView : Grid
     {
         base.OnMouseWheel(e);
         // Wie in jedem Hauptbereich der Designvorlage: Strg+Mausrad zoomt, das Mausrad allein bewegt die Ansicht
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) ZoomAt(Math.Exp(Math.Clamp(e.Delta, -120, 120) * 0.0016), e.GetPosition(this));
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) ZoomAt(_zoom * ZoomRange.WheelFactor(e.Delta), e.GetPosition(this));
         else
         {
             CommitEdit();
@@ -747,7 +698,7 @@ public sealed class MapView : Grid
         {
             _hover.LongText,
             string.Join("\n", _hover.Categories.Select(c => _workspace.Document.FindCategory(c)?.FullName ?? c)),
-            string.Join("\n", AttributeDefinition.Sort(_workspace.Document.Attributes).Where(d => d.Enabled && _hover.Attribute(d.Name) != null)
+            string.Join("\n", AttributeDefinition.Ordered(_workspace.Document.Attributes).Where(d => d.Enabled && _hover.Attribute(d.Name) != null)
                 .Select(d => $"{d.Label}: {Shorten(d.Display(_hover.Attribute(d.Name)!))}")),
         }.Where(p => p.Length > 0));
         if (text.Length == 0) return;

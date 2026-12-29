@@ -19,9 +19,9 @@ rem      Schlägt das Hochladen fehl: Ende, kein Schritt 3.
 rem   3. Frage "Version erhöhen" mit Auswahl Fehlerbehebung, neue Funktion, große
 rem      Änderung oder eigene Eingabe, dann Commit "Version x.y.z" und Hochladen.
 rem      Danach Frage, ob dafür ein Release auf GitHub veröffentlicht werden soll
-rem      (braucht die GitHub CLI "gh"). GitHub baut dann BullBrainDump.exe
-rem      und hängt sie an, siehe .github\workflows\release.yml.
-rem      N = Ende, Version bleibt gleich.
+rem      (braucht die GitHub CLI "gh"). GitHub baut dann BullBrainDump-Setup.exe,
+rem      BullBrainDump.zip und BullBrainDump.exe und hängt sie an, siehe .github\workflows\release.yml.
+rem      N = Version bleibt gleich. Gibt es dafür noch kein Release, wird es angeboten.
 rem  Die Versionsnummer steht in BullBrainDump.csproj.
 rem ---------------------------------------------------------------
 
@@ -30,7 +30,7 @@ rem  Beschreibung für den nächsten Upload. Claude hält diesen Text bei jeder
 rem  Änderung aktuell. Ist er leer, fragt push.bat nach.
 rem  Bitte ohne Klammern, Ausrufezeichen, Und-Zeichen, spitze Klammern und Umlaute.
 rem ---------------------------------------------------------------
-set "BESCHREIBUNG=Kurze und lange Bezeichnung, Kategorien und Filter als Auswahlliste mit Mehrfachauswahl, Detailbereich zum Andocken, Eigenschaften mit Kategorienpflege und Attributen und Google Icons, Standard-Fusszeile"
+set "BESCHREIBUNG=Testfenster o365 fuer SharePoint-Liste und Excel-Datei, Tabellen Ansicht aller Punkte mit direktem Bearbeiten, Reihenfolge der Attribute, Mini-Setup laedt BullBrainDump von GitHub, opml-Dateien per Doppelklick, zwei Attributlisten, fehlende Attribute beim Laden aufnehmen, Strukturbereich ein- und ausblenden, neues Icon, Sicherheit verbessert, Rueckfragen beim Schliessen im eigenen Design"
 
 cd /d "%~dp0"
 set "PUSH_SELF=%~f0"
@@ -135,7 +135,7 @@ rem --- 3. Version erhöhen
 set "NEWVER="
 set "PUSH_VERFILE=%TEMP%\push-version-%RANDOM%.txt"
 choice /c JN /m "Version erhöhen"
-if errorlevel 2 goto :repoende
+if errorlevel 2 goto :gleicheversion
 echo.
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$env:PUSH_MODE='bump'; $s = [IO.File]::ReadAllText($env:PUSH_SELF); Invoke-Expression $s.Substring($s.IndexOf('#' + 'PS-VERSION'))"
 if errorlevel 2 (
@@ -171,6 +171,12 @@ echo.
 echo Fertig - Version %NEWVER% ist auf GitHub.
 set "RESULT=%RESULT%, neue Version %NEWVER%"
 call :release
+goto :repoende
+
+:gleicheversion
+rem Version bleibt gleich (Claude hat sie schon erhöht): Release anbieten, falls es noch keines gibt
+for /f "usebackq delims=" %%V in (`powershell -NoProfile -Command "([xml](Get-Content -LiteralPath 'BullBrainDump.csproj')).SelectSingleNode('//Version').InnerText"`) do set "NEWVER=%%V"
+if defined NEWVER call :release
 goto :repoende
 
 
@@ -349,7 +355,7 @@ if not "%RC%"=="0" (
   set "RESULT=%RESULT%, FEHLER beim Release %TAG%"
   exit /b 0
 )
-echo Release %TAG% ist veröffentlicht. GitHub baut jetzt die EXE und hängt sie an ^(dauert einige Minuten^).
+echo Release %TAG% ist veröffentlicht. GitHub baut jetzt das Setup und hängt es an ^(dauert einige Minuten^).
 echo Stand: https://github.com/bullworks-at/BullBrainDump/actions
 set "RESULT=%RESULT%, Release %TAG% veröffentlicht"
 exit /b 0

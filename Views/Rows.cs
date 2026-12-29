@@ -55,8 +55,10 @@ public sealed record OutlineRow(int Id, int Depth, string Text, string Descripti
     public static string PackTags(IEnumerable<Category> categories) =>
         string.Join(Entry, categories.Select(c => string.Join(Field, c.Name, c.Color, c.Icon, c.FullName)));
 
-    public IEnumerable<CategoryTag> TagList => Tags.Length == 0 ? Array.Empty<CategoryTag>()
-        : Tags.Split(Entry).Select(t => t.Split(Field)).Select(f => new CategoryTag(f[0], f[1], f[2], f[3]));
+    public IEnumerable<CategoryTag> TagList => Unpack(Tags);
+
+    public static IEnumerable<CategoryTag> Unpack(string tags) => tags.Length == 0 ? Array.Empty<CategoryTag>()
+        : tags.Split(Entry).Select(t => t.Split(Field)).Select(f => new CategoryTag(f[0], f[1], f[2], f[3]));
 }
 
 /// <summary>Eine Zeile der Auswahlliste. Checked ist null, wenn nur ein Teil der ausgewählten Punkte die Kategorie hat.</summary>

@@ -7,11 +7,12 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Media;
 using BullBrainDump.Core;
 
 namespace BullBrainDump.Views;
 
-/// <summary>Welche Attribute stehen im Detailbereich? Feste aus der OPML-Spezifikation zum Ein- und Ausblenden und eigene mit Bezeichnung und Typ, alle mit Icon.</summary>
+/// <summary>Welche Attribute stehen im Detailbereich und in der Tabelle, und in welcher Reihenfolge? Zwei Listen: individuelle mit Bezeichnung und Typ und vorgegebene aus der OPML-Spezifikation, alle mit Icon.</summary>
 public partial class AttributeEditor : UserControl
 {
     private Workspace? _workspace;
@@ -32,7 +33,8 @@ public partial class AttributeEditor : UserControl
         Refresh();
     }
 
-    private IReadOnlyList<AttributeDefinition> List => _map ? _workspace!.Document.Attributes : _settings!.DefaultAttributes;
+    /// <summary>Alle Attribute in ihrer Reihenfolge, die vorgegebenen zuerst.</summary>
+    private List<AttributeDefinition> List => AttributeDefinition.Ordered(_map ? _workspace!.Document.Attributes : _settings!.DefaultAttributes);
 
     private void Store(IEnumerable<AttributeDefinition> list, string? deleteValues = null)
     {
@@ -52,30 +54,31 @@ public partial class AttributeEditor : UserControl
     {
         if (_settings == null) return;
         _showing = true;
+        List<AttributeDefinition> own = List.Where(d => !d.IsStandard).ToList();
         OwnList.Children.Clear();
-        foreach (AttributeDefinition d in AttributeDefinition.Sort(List.Where(d => !d.IsStandard).Concat(Found()).Concat(AttributeDefinition.Standard)))
-            OwnList.Children.Add(d.IsStandard ? FixedRow(d) : OwnRow(d));
+        if (own.Count > 0) OwnList.Children.Add(HeaderRow("Löschen"));
+        foreach (AttributeDefinition d in own) OwnList.Children.Add(OwnRow(d));
+        EmptyText.Visibility = own.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        FixedList.Children.Clear();
+        FixedList.Children.Add(HeaderRow(""));
+        foreach (AttributeDefinition d in List.Where(d => d.IsStandard)) FixedList.Children.Add(FixedRow(d));
         _showing = false;
         ShowHint();
     }
 
-    /// <summary>Attribute anderer Programme, die in der Karte vorkommen, aber noch nicht eingerichtet sind.</summary>
-    private IEnumerable<AttributeDefinition> Found() => !_map ? Enumerable.Empty<AttributeDefinition>()
-        : _workspace!.Document.All().SelectMany(t => t.Extra).Where(a => !a.IsNamespaceDeclaration && a.Name.NamespaceName.Length == 0)
-            .Select(a => a.Name.LocalName).Distinct()
-            .Where(n => OpmlFile.IsAllowed(n) && List.All(d => d.Name != n) && AttributeDefinition.Standard.All(d => d.Name != n))
-            .Select(n => new AttributeDefinition(n, n, AttributeType.Text, false));
+    private void Replace(AttributeDefinition changed) => Store(List.Select(d => d.Name == changed.Name ? changed : d));
 
     private int Count(string name) => _map ? _workspace!.Document.All().Count(t => !string.IsNullOrEmpty(t.Attribute(name))) : 0;
 
-    private static string CountText(int count) => count == 0 ? "" : count == 1 ? "bei 1 Knoten" : $"bei {count} Knoten";
+    private static string CountText(int count) => count == 1 ? "bei 1 Knoten" : $"bei {count} Knoten";
 
     /// <summary>Rückfrage, bevor ein befülltes Attribut aus dem Detailbereich verschwindet.</summary>
     private bool ConfirmHide(AttributeDefinition definition)
     {
         int count = Count(definition.Name);
         return count == 0 || MessageBox.Show(Window.GetWindow(this)!,
-            $"Das Attribut „{definition.Label}“ ist {CountText(count)} befüllt.\n\nWirklich ausblenden? Die Werte bleiben in der Datei, stehen aber nicht mehr im Detailbereich.",
+            $"Das Attribut „{definition.Label}“ ist {CountText(count)} befüllt.\n\nWirklich ausblenden? Die Werte bleiben in der Datei, stehen aber nicht mehr im Detailbereich und in der Tabelle.",
             "BullBrainDump", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
     }
 
@@ -83,7 +86,7 @@ public partial class AttributeEditor : UserControl
     private Button IconButton(Func<AttributeDefinition> current, Action<string> choose)
     {
         var image = new IconImage { Width = 22, Height = 22 };
-        var button = new Button { Content = image, Width = 36, Height = 36, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        var button = new Button { Content = image, Width = 36, Height = 36, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
         button.SetResourceReference(StyleProperty, "FlatButton");
         AutomationProperties.SetName(button, "Icon für " + current().Label);
 
@@ -133,51 +136,171 @@ public partial class AttributeEditor : UserControl
         return button;
     }
 
-    // ---------- Feste: nur das Auge und das Icon lassen sich ändern ----------
+    // ---------- Zeilen: beide Listen haben dieselben Spalten ----------
+
+    // Griff zum Verschieben, Icon, Bezeichnung (Rest), Typ, In der Datei, Befüllt, Anzeigen, Löschen
+    private static readonly double[] Columns = { 28, 48, 0, 160, 170, 80, 84, 84 };
+
+    private static Border Row(params UIElement?[] cells)
+    {
+        var grid = new Grid { MinHeight = 40 };
+        for (int i = 0; i < Columns.Length; i++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = Columns[i] == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(Columns[i]) });
+            if (cells[i] is not UIElement cell) continue;
+            Grid.SetColumn(cell, i);
+            grid.Children.Add(cell);
+        }
+        var row = new Border { Child = grid, BorderThickness = new Thickness(0, 0, 0, 1) };
+        row.SetResourceReference(Border.BorderBrushProperty, "bw-line");
+        return row;
+    }
+
+    private static Border HeaderRow(string last)
+    {
+        string[] titles = { "", "Icon", "Bezeichnung", "Typ", "In der Datei", "Befüllt", "Anzeigen", last };
+        Border row = Row(titles.Select((title, i) =>
+        {
+            TextBlock text = Cell(title, muted: true);
+            text.FontWeight = FontWeights.SemiBold;
+            if (i >= 6)
+            {
+                text.HorizontalAlignment = HorizontalAlignment.Center;
+                text.Margin = new Thickness(0);
+            }
+            return text;
+        }).ToArray());
+        ((Grid)row.Child).MinHeight = 30;
+        return row;
+    }
+
+    // ---------- Reihenfolge: am Griff ziehen oder Pfeiltasten ----------
+
+    private Thumb Grip(AttributeDefinition definition, StackPanel list)
+    {
+        var grip = new Thumb { Width = 24, Height = 32, Cursor = Cursors.SizeNS, Focusable = true, IsTabStop = true, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Ziehen oder Pfeiltasten: Reihenfolge ändern" };
+        grip.SetResourceReference(TemplateProperty, "GripTemplate");
+        AutomationProperties.SetName(grip, definition.Label + " verschieben");
+        FrameworkElement[] rows = Array.Empty<FrameworkElement>(); // ohne Kopfzeile
+        double[] tops = Array.Empty<double>();
+        int from = 0, to = 0;
+        double start = 0;
+
+        grip.DragStarted += (_, _) =>
+        {
+            grip.Focus(); // beendet eine laufende Eingabe in der Liste
+            rows = list.Children.Cast<FrameworkElement>().Skip(1).ToArray();
+            tops = rows.Select(row => row.TranslatePoint(new Point(), list).Y).ToArray();
+            from = to = Array.FindIndex(rows, row => row.IsAncestorOf(grip));
+            start = Mouse.GetPosition(list).Y;
+            Panel.SetZIndex(rows[from], 1);
+            rows[from].Opacity = 0.75;
+        };
+        grip.DragDelta += (_, _) =>
+        {
+            double height = rows[from].ActualHeight;
+            double top = Math.Clamp(tops[from] + Mouse.GetPosition(list).Y - start, tops[0], tops[^1] + rows[^1].ActualHeight - height);
+            to = from;
+            while (to > 0 && top < tops[to - 1] + rows[to - 1].ActualHeight / 2) to--;
+            while (to < rows.Length - 1 && top + height > tops[to + 1] + rows[to + 1].ActualHeight / 2) to++;
+            for (int i = 0; i < rows.Length; i++) // die anderen Zeilen machen Platz
+                rows[i].RenderTransform = new TranslateTransform(0, i == from ? top - tops[from] : i > from && i <= to ? -height : i < from && i >= to ? height : 0);
+            rows[from].BringIntoView();
+        };
+        grip.DragCompleted += (_, e) =>
+        {
+            foreach (FrameworkElement row in rows) row.RenderTransform = null;
+            rows[from].Opacity = 1;
+            Panel.SetZIndex(rows[from], 0);
+            if (!e.Canceled && to != from) Move(definition.Name, to - from, list);
+        };
+        grip.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key is not (Key.Up or Key.Down)) return;
+            e.Handled = true;
+            Move(definition.Name, e.Key == Key.Up ? -1 : 1, list);
+        };
+        return grip;
+    }
+
+    /// <summary>Verschiebt ein Attribut innerhalb seiner Gruppe um so viele Stellen.</summary>
+    private void Move(string name, int by, StackPanel list)
+    {
+        List<AttributeDefinition> all = List;
+        int from = all.FindIndex(d => d.Name == name), to = from + by;
+        if (from < 0 || to < 0 || to >= all.Count || all[to].IsStandard != all[from].IsStandard) return;
+        AttributeDefinition moved = all[from];
+        all.RemoveAt(from);
+        all.Insert(to, moved);
+        _workspace?.EndMerge();
+        Store(all);
+        _workspace?.EndMerge();
+        Refresh();
+        // Der Griff behält den Fokus, damit man mit den Pfeiltasten weiterschieben kann
+        int row = 1 + all.Where(d => d.IsStandard == moved.IsStandard).ToList().IndexOf(moved);
+        UpdateLayout();
+        (list.Children[row] as FrameworkElement)?.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
+    private static TextBlock Cell(string text, bool muted = false)
+    {
+        var block = new TextBlock { Text = text, ToolTip = text.Length > 20 ? text : null, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 8, 0) };
+        block.SetResourceReference(TextBlock.ForegroundProperty, muted ? "bw-muted" : "bw-ink");
+        return block;
+    }
+
+    private TextBlock CountCell(string name)
+    {
+        int count = Count(name);
+        TextBlock cell = Cell(count == 0 ? "–" : count.ToString(), muted: true);
+        cell.ToolTip = count == 0 ? null : "Befüllt " + CountText(count);
+        return cell;
+    }
+
+    /// <summary>Auge zum Ein- und Ausblenden im Detailbereich. dimmed: Teile der Zeile, die ausgeblendet blass werden.</summary>
+    private Button EyeButton(Func<AttributeDefinition> current, Action<bool> show, params UIElement[] dimmed)
+    {
+        Button eye = SmallButton();
+        void ShowState()
+        {
+            bool shown = current().Enabled;
+            eye.Content = shown ? "\uE7B3" : "\uED1A"; // Auge, durchgestrichenes Auge
+            eye.ToolTip = shown ? "Im Detailbereich ausblenden" : "Im Detailbereich einblenden";
+            AutomationProperties.SetName(eye, current().Label + (shown ? " ausblenden" : " einblenden"));
+            foreach (UIElement e in dimmed) e.Opacity = shown ? 1 : 0.5;
+        }
+        eye.Click += (_, _) =>
+        {
+            if (current().Enabled && !ConfirmHide(current())) return;
+            show(!current().Enabled);
+            ShowState();
+        };
+        ShowState();
+        return eye;
+    }
+
+    private static Button SmallButton()
+    {
+        var button = new Button();
+        button.SetResourceReference(StyleProperty, "ToolButton");
+        button.HorizontalAlignment = HorizontalAlignment.Center;
+        button.VerticalAlignment = VerticalAlignment.Center;
+        return button;
+    }
+
+    // ---------- Vorgegebene: nur Icon und Auge lassen sich ändern ----------
 
     private UIElement FixedRow(AttributeDefinition definition)
     {
         AttributeDefinition Current() => List.FirstOrDefault(d => d.Name == definition.Name) ?? definition;
-        void Change(AttributeDefinition changed) => Store(List.Where(d => d.Name != definition.Name).Append(changed));
 
-        Button icon = IconButton(Current, chosen => Change(Current() with { Icon = chosen }));
-        icon.Margin = new Thickness(24, 0, 8, 0);
-        var label = new TextBlock { Text = definition.Label, VerticalAlignment = VerticalAlignment.Center };
-        var type = new TextBlock { Text = definition.TypeText, Width = 143, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(17, 0, 0, 0) };
-        var eye = new Button();
-        eye.SetResourceReference(StyleProperty, "ToolButton");
-        eye.Margin = new Thickness(6, 0, 0, 0);
-
-        void ShowState()
-        {
-            bool shown = Current().Enabled;
-            eye.Content = shown ? "\uE7B3" : "\uED1A"; // Auge, durchgestrichenes Auge
-            eye.ToolTip = shown ? "Im Detailbereich ausblenden" : "Im Detailbereich einblenden";
-            AutomationProperties.SetName(eye, definition.Label + (shown ? " ausblenden" : " einblenden"));
-            icon.Opacity = label.Opacity = type.Opacity = shown ? 1 : 0.5;
-        }
-        eye.Click += (_, _) =>
-        {
-            if (Current().Enabled && !ConfirmHide(definition)) return;
-            Change(Current() with { Enabled = !Current().Enabled });
-            ShowState();
-        };
-        ShowState();
-
-        var first = new DockPanel { MinHeight = 32 };
-        DockPanel.SetDock(eye, Dock.Right);
-        DockPanel.SetDock(type, Dock.Right);
-        DockPanel.SetDock(icon, Dock.Left);
-        foreach (UIElement e in new UIElement[] { eye, type, icon, label }) first.Children.Add(e);
-        TextBlock note = Muted($"In der Datei: {definition.Name}{(Count(definition.Name) is > 0 and var n ? "  ·  " + CountText(n) : "")}");
-        note.Margin = new Thickness(68, 0, 0, 0);
-        var row = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
-        row.Children.Add(first);
-        row.Children.Add(note);
-        return row;
+        Button icon = IconButton(Current, chosen => Replace(Current() with { Icon = chosen }));
+        TextBlock label = Cell(definition.Label), type = Cell(definition.TypeText);
+        Button eye = EyeButton(Current, shown => Replace(Current() with { Enabled = shown }), icon, label, type);
+        return Row(Grip(definition, FixedList), icon, label, type, Cell(definition.Name, muted: true), CountCell(definition.Name), eye, null);
     }
 
-    // ---------- Eigene ----------
+    // ---------- Individuelle ----------
 
     private UIElement OwnRow(AttributeDefinition definition)
     {
@@ -185,20 +308,12 @@ public partial class AttributeEditor : UserControl
         AttributeDefinition Current() => List.FirstOrDefault(d => d.Name == name) ?? definition;
         void Change(Func<AttributeDefinition, AttributeDefinition> change)
         {
-            if (_showing) return;
-            AttributeDefinition changed = change(Current());
-            Store(List.Where(d => d.Name != name).Append(changed));
+            if (!_showing) Replace(change(Current()));
         }
 
-        var check = new CheckBox { IsChecked = definition.Enabled, VerticalAlignment = VerticalAlignment.Center, Width = 24, ToolTip = "Im Detailbereich anzeigen" };
-        AutomationProperties.SetName(check, definition.Label + " im Detailbereich anzeigen");
-        check.Click += (_, _) =>
-        {
-            if (check.IsChecked != true && !ConfirmHide(Current())) check.IsChecked = true;
-            else Change(d => d with { Enabled = check.IsChecked == true });
-        };
+        Button icon = IconButton(Current, chosen => Change(d => d with { Icon = chosen }));
 
-        var label = new TextBox { Text = definition.Label, VerticalContentAlignment = VerticalAlignment.Center };
+        var label = new TextBox { Text = definition.Label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 4, 8, 4) };
         AutomationProperties.SetName(label, "Bezeichnung");
         label.TextChanged += (_, _) =>
         {
@@ -207,18 +322,26 @@ public partial class AttributeEditor : UserControl
         label.LostKeyboardFocus += (_, _) =>
         {
             if (label.Text.Trim().Length == 0) label.Text = Current().Label;
+            _workspace?.EndMerge();
+        };
+        string before = definition.Label;
+        label.GotKeyboardFocus += (_, _) => before = Current().Label;
+        label.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape) label.Text = before; // Änderung verwerfen, die Seite bleibt offen
+            else if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            LeaveField();
         };
 
         var options = new TextBox { Text = definition.Options };
         AutomationProperties.SetName(options, "Werte der Auswahlliste");
         options.TextChanged += (_, _) => Change(d => d with { Options = options.Text });
-        var optionRow = new DockPanel { Margin = new Thickness(68, 6, 38, 0), Visibility = definition.Type == AttributeType.Choice ? Visibility.Visible : Visibility.Collapsed };
-        TextBlock optionLabel = Muted("Werte, mit Komma getrennt");
-        optionLabel.Margin = new Thickness(0, 0, 8, 0);
-        optionRow.Children.Add(optionLabel);
+        var optionRow = new DockPanel { Margin = new Thickness(76, 0, 8, 8), Visibility = definition.Type == AttributeType.Choice ? Visibility.Visible : Visibility.Collapsed };
+        optionRow.Children.Add(Cell("Werte, mit Komma getrennt", muted: true));
         optionRow.Children.Add(options);
 
-        var type = new ComboBox { ItemsSource = AttributeDefinition.Types.Select(t => t.Text).ToList(), SelectedItem = definition.TypeText, Width = 152, Margin = new Thickness(8, 0, 0, 0) };
+        var type = new ComboBox { ItemsSource = AttributeDefinition.Types.Select(t => t.Text).ToList(), SelectedItem = definition.TypeText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         AutomationProperties.SetName(type, "Typ");
         type.SelectionChanged += (_, _) =>
         {
@@ -228,41 +351,37 @@ public partial class AttributeEditor : UserControl
             Change(d => d with { Type = chosen });
         };
 
-        var remove = new Button { Content = "\uE74D", ToolTip = "Löschen", IsEnabled = List.Any(d => d.Name == name) || Count(name) > 0 };
-        remove.SetResourceReference(StyleProperty, "ToolButton");
-        remove.Margin = new Thickness(6, 0, 0, 0);
+        Button remove = SmallButton();
+        remove.Content = "\uE74D";
+        remove.ToolTip = "Löschen";
         AutomationProperties.SetName(remove, definition.Label + " löschen");
         remove.Click += (_, _) => Remove(Current());
 
-        var first = new DockPanel();
-        DockPanel.SetDock(remove, Dock.Right);
-        DockPanel.SetDock(type, Dock.Right);
-        DockPanel.SetDock(check, Dock.Left);
-        Button icon = IconButton(Current, chosen => Change(d => d with { Icon = chosen }));
-        DockPanel.SetDock(icon, Dock.Left);
-        foreach (UIElement e in new UIElement[] { remove, type, check, icon, label }) first.Children.Add(e);
-        var row = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
-        row.Children.Add(first);
-        row.Children.Add(optionRow);
-        TextBlock note = Muted($"In der Datei: {name}{(Count(name) is > 0 and var n ? "  ·  " + CountText(n) : "")}");
-        note.Margin = new Thickness(68, 4, 0, 0);
-        row.Children.Add(note);
+        Button eye = EyeButton(Current, shown => Change(d => d with { Enabled = shown }), icon, label, type);
+        Border row = Row(Grip(definition, OwnList), icon, label, type, Cell(name, muted: true), CountCell(name), eye, remove);
+        UIElement cells = row.Child;
+        var content = new StackPanel();
+        row.Child = content;
+        content.Children.Add(cells);
+        content.Children.Add(optionRow);
         return row;
+    }
+
+    /// <summary>Beendet die Eingabe: weg vom Feld, danach die Liste neu anzeigen.</summary>
+    private void LeaveField()
+    {
+        Focus();
+        Refresh();
     }
 
     private void Remove(AttributeDefinition definition)
     {
-        string? deleteValues = null;
         int count = Count(definition.Name);
-        if (count > 0)
-        {
-            MessageBoxResult answer = MessageBox.Show(Window.GetWindow(this)!,
-                $"„{definition.Label}“ ist {CountText(count)} befüllt. Auch diese Werte löschen?\n\nNein: Die Werte bleiben in der Datei, stehen aber nicht mehr im Detailbereich.",
-                "BullBrainDump", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-            if (answer == MessageBoxResult.Cancel) return;
-            if (answer == MessageBoxResult.Yes) deleteValues = definition.Name;
-        }
-        Store(List.Where(d => d.Name != definition.Name), deleteValues);
+        if (count > 0 && MessageBox.Show(Window.GetWindow(this)!,
+                $"Das Attribut „{definition.Label}“ wird noch {CountText(count)} verwendet.\n\nMit OK werden das Attribut und diese Daten gelöscht.",
+                "BullBrainDump", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) != MessageBoxResult.OK) return;
+        Store(List.Where(d => d.Name != definition.Name), count > 0 ? definition.Name : null);
+        _workspace?.EndMerge();
         Refresh();
     }
 
@@ -304,12 +423,5 @@ public partial class AttributeEditor : UserControl
         NewLabel.Clear();
         Refresh();
         NewLabel.Focus();
-    }
-
-    private static TextBlock Muted(string text)
-    {
-        var block = new TextBlock { Text = text, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
-        block.SetResourceReference(TextBlock.ForegroundProperty, "bw-muted");
-        return block;
     }
 }

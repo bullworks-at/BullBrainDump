@@ -9,7 +9,7 @@ using BullBrainDump.Core;
 
 namespace BullBrainDump.Views;
 
-/// <summary>Eingabefeld für ein Attribut im Detailbereich, passend zu seinem Typ.</summary>
+/// <summary>Eingabefeld für ein Attribut im Detailbereich oder in der Tabelle, passend zu seinem Typ.</summary>
 public sealed class AttributeField : FieldRow
 {
     private readonly AttributeDefinition _definition;
@@ -23,9 +23,19 @@ public sealed class AttributeField : FieldRow
     public event Action<string>? ValueChanged;
     public event Action? Left;
 
-    public AttributeField(AttributeDefinition definition)
+    /// <summary>Der Kalender ist offen; dann hat das Feld den Fokus nur vorübergehend abgegeben.</summary>
+    public bool IsPicking { get; private set; }
+
+    /// <summary>Die Auswahlliste ist aufgeklappt und braucht Enter und Esc selbst.</summary>
+    public bool IsListOpen => _choice?.IsDropDownOpen == true;
+
+    /// <summary>Etwas aus Kalender oder Auswahlliste gewählt oder die Liste geschlossen.</summary>
+    public event Action? Picked;
+
+    public AttributeField(AttributeDefinition definition, bool withLabel = true)
     {
         _definition = definition;
+        if (!withLabel) HideLabel();
         Label = definition.Label;
         SetIcon(definition.Icon);
         Heading.ToolTip = $"In der Datei: {definition.Name}";
@@ -51,6 +61,7 @@ public sealed class AttributeField : FieldRow
             {
                 if (!_showing && _choice.SelectedItem is string chosen) Change(_choice.SelectedIndex == 0 ? "" : chosen);
             };
+            _choice.DropDownClosed += (_, _) => Picked?.Invoke();
             Children.Add(_choice);
             return;
         }
@@ -110,6 +121,24 @@ public sealed class AttributeField : FieldRow
         if (_text != null && !(keepTyping && _text.IsKeyboardFocusWithin && Plain(_definition.Parse(Plain(_text.Text))) == value)) ShowText();
     }
 
+    /// <summary>Setzt den Tastaturfokus in das Eingabefeld. typed: ersetzt den Text, wenn schon ein Zeichen getippt wurde.</summary>
+    public void FocusInput(string? typed)
+    {
+        if (_choice != null)
+        {
+            _choice.Focus();
+            _choice.IsDropDownOpen = true;
+        }
+        if (_text == null) return;
+        _text.Focus();
+        if (typed == null) _text.SelectAll();
+        else
+        {
+            _text.Text = typed;
+            _text.CaretIndex = typed.Length;
+        }
+    }
+
     private static string Plain(string? text) => text?.Replace("\r\n", "\n") ?? "";
 
     private void ShowText()
@@ -160,7 +189,14 @@ public sealed class AttributeField : FieldRow
             ShowText();
             popup.IsOpen = false;
             Left?.Invoke();
+            Picked?.Invoke();
         };
+        popup.Closed += (_, _) =>
+        {
+            IsPicking = false;
+            if (_text!.IsVisible) _text.Focus();
+        };
+        IsPicking = true;
         popup.IsOpen = true;
     }
 

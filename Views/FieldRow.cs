@@ -45,6 +45,15 @@ public class FieldRow : Panel
 
     protected FrameworkElement Heading => _heading;
 
+    /// <summary>Nur das Eingabefeld, für die Tabelle.</summary>
+    protected void HideLabel()
+    {
+        _heading.Visibility = Visibility.Collapsed;
+        Margin = new Thickness();
+    }
+
+    private double LabelSpace => _heading.Visibility == Visibility.Visible ? _labelWidth + Gap : 0;
+
     protected void SetIcon(string icon)
     {
         if (icon.Length == 0) return;
@@ -69,7 +78,7 @@ public class FieldRow : Panel
         double height = _heading.DesiredSize.Height;
         if (Children.Count > 1)
         {
-            Children[1].Measure(new Size(Math.Max(0, width - _labelWidth - Gap), double.PositiveInfinity));
+            Children[1].Measure(new Size(Math.Max(0, width - LabelSpace), double.PositiveInfinity));
             height = Math.Max(height, Children[1].DesiredSize.Height);
         }
         return new Size(width, Math.Max(height, LineHeight));
@@ -82,7 +91,7 @@ public class FieldRow : Panel
         double top = field > LineHeight + 12 && label <= field ? Math.Max(0, (LineHeight - Math.Min(label, LineHeight)) / 2) : (final.Height - label) / 2;
         _heading.Arrange(new Rect(0, top, _labelWidth, label));
         if (Children.Count > 1)
-            Children[1].Arrange(new Rect(_labelWidth + Gap, (final.Height - field) / 2, Math.Max(0, final.Width - _labelWidth - Gap), field));
+            Children[1].Arrange(new Rect(LabelSpace, (final.Height - field) / 2, Math.Max(0, final.Width - LabelSpace), field));
         return final;
     }
 }

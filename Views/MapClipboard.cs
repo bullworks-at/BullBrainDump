@@ -20,6 +20,7 @@ public static class MapClipboard
         var part = new MindDocument();
         part.Roots.AddRange(branches.Select(b => b.Clone(keepIds: false)));
         part.Categories.AddRange(workspace.Document.Categories.Where(c => part.All().Any(t => t.HasCategory(c.Name))));
+        part.Attributes.AddRange(workspace.Document.Attributes.Where(d => !d.IsStandard && part.All().Any(t => t.Attribute(d.Name) != null)));
         var data = new DataObject();
         data.SetData(OpmlFormat, Encoding.UTF8.GetString(OpmlFile.Write(part, DateTime.Now)));
         data.SetData(DataFormats.UnicodeText, OutlineText.Write(branches));
@@ -45,9 +46,9 @@ public static class MapClipboard
             if (opml != null)
             {
                 MindDocument part = OpmlFile.Read(Encoding.UTF8.GetBytes(opml));
-                workspace.Paste(part.Roots, part.Categories);
+                workspace.Paste(part.Roots, part.Categories, part.Attributes);
             }
-            else workspace.Paste(OutlineText.Read(text), Array.Empty<Category>());
+            else workspace.Paste(OutlineText.Read(text), Array.Empty<Category>(), Array.Empty<AttributeDefinition>());
         }
         catch (Exception e) when (e is ExternalException or OpmlException)
         {

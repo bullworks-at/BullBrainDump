@@ -173,7 +173,7 @@ public partial class DetailPanel : UserControl
 
     private void ShowAttributes(Topic? topic)
     {
-        List<AttributeDefinition> wanted = AttributeDefinition.Sort(_workspace.Document.Attributes.Where(d => d.Enabled)).ToList();
+        List<AttributeDefinition> wanted = AttributeDefinition.Ordered(_workspace.Document.Attributes).Where(d => d.Enabled).ToList();
         if (!wanted.SequenceEqual(_fields.Keys))
         {
             _fields.Clear();

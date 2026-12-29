@@ -1,4 +1,4 @@
-/*! bullworks-design 1.0.3 | Hell- und Dunkel-Design für alle bullworks-at-Projekte | PolyForm Strict 1.0.0 */
+/*! bullworks-design 1.1.0 | Hell- und Dunkel-Design für alle bullworks-at-Projekte | PolyForm Strict 1.0.0 */
 /*
   Einbinden:   <link rel="stylesheet" href="bullworks-design.css">
   Hell/Dunkel: folgt der Windows-Einstellung (prefers-color-scheme).
@@ -11,27 +11,31 @@
 /* ---------- Hell (Standard) ---------- */
 :root {
   color-scheme: light;
-  --bw-bench:        #E8EAED;  /* Arbeitsbereich, Fensterhintergrund */
-  --bw-panel:        #F6F7F9;  /* Kopfzeile, Seitenleisten, Dialoge */
+  --bw-bench:        #D4D8DF;  /* Arbeitsbereich, Fensterhintergrund */
+  --bw-panel:        #F1F3F6;  /* Kopfzeile, Seitenleisten, Dialoge */
   --bw-surface:      #FFFFFF;  /* Eingabefelder, Knöpfe, Karten */
   --bw-ink:          #1D2025;  /* Text */
-  --bw-muted:        #5C6470;  /* Nebentext, Hinweise */
-  --bw-line:         #CDD1D7;  /* Rahmen, Trennlinien */
-  --bw-line-strong:  #AEB4BC;  /* Rahmen beim Darüberfahren */
-  --bw-body:         #2B2E34;  /* Gerätekörper, Hauptknopf */
+  --bw-muted:        #555D69;  /* Nebentext, Hinweise */
+  --bw-line:         #BCC2CA;  /* Rahmen, Trennlinien */
+  --bw-line-strong:  #969EA9;  /* Rahmen beim Darüberfahren */
+  --bw-body:         #2B2E34;  /* Gerätekörper */
   --bw-accent:       #F0A400;  /* Auswahl, Fokus – wie die Beleuchtung des Decks */
   --bw-accent-soft:  rgba(240, 164, 0, .28);
   --bw-danger:       #B3261E;
-  --bw-ok:           #2E7D32;
+  --bw-ok:           #22652A;
   --bw-shadow:       0 8px 28px rgba(20, 24, 30, .18);
-  --bw-primary:      #2B2E34;  /* Hauptknopf */
+  --bw-primary:      #566173;  /* Hauptknopf */
   --bw-on-primary:   #FFFFFF;
-  --bw-hover:        #EEF0F3;  /* Menüzeile beim Darüberfahren */
+  --bw-disabled:      #DADEE4;  /* Gesperrter Knopf: Fläche, Schrift, Rahmen */
+  --bw-on-disabled:   #69717D;
+  --bw-disabled-line: #BFC5CD;
+  --bw-hover:        #EEF0F3;  /* Zeile einer Liste beim Darüberfahren */
+  --bw-select:       #E4E7EC;  /* Markierung in Menü und Liste, Knopf beim Darüberfahren */
   --bw-subtle:       #E4E7EB;  /* Titelzeilen, abgesetzte Bereiche */
   --bw-subtle-ink:   #2B3038;
   --bw-danger-soft:  #FBEDEC;  /* Hintergrund von Warnungen */
-  --bw-link:         #1A73E8;  /* Hinweise auf Updates */
-  --bw-overlay:      rgba(232, 234, 237, .82);  /* halbdurchsichtige Abdeckung */
+  --bw-link:         #1558B0;  /* Hinweise auf Updates */
+  --bw-overlay:      rgba(212, 216, 223, .82);  /* halbdurchsichtige Abdeckung */
   --bw-backdrop:     rgba(30, 32, 37, .35);     /* hinter Dialogen */
 
   --bw-font:         "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
@@ -60,7 +64,11 @@
   --bw-shadow:       0 8px 28px rgba(0, 0, 0, .5);
   --bw-primary:      #E8EAED;
   --bw-on-primary:   #1D2025;
+  --bw-disabled:      #23272C;
+  --bw-on-disabled:   #80868F;
+  --bw-disabled-line: #30353C;
   --bw-hover:        #2F343B;
+  --bw-select:       #32373E;
   --bw-subtle:       #2A2E35;
   --bw-subtle-ink:   #D5D9DE;
   --bw-danger-soft:  #3B2423;
@@ -85,7 +93,11 @@
     --bw-shadow:       0 8px 28px rgba(0, 0, 0, .5);
     --bw-primary:      #E8EAED;
     --bw-on-primary:   #1D2025;
+    --bw-disabled:      #23272C;
+    --bw-on-disabled:   #80868F;
+    --bw-disabled-line: #30353C;
     --bw-hover:        #2F343B;
+    --bw-select:       #32373E;
     --bw-subtle:       #2A2E35;
     --bw-subtle-ink:   #D5D9DE;
     --bw-danger-soft:  #3B2423;
@@ -136,16 +148,17 @@
   padding: 5px 12px; border: 1px solid var(--bw-line); border-radius: var(--bw-radius);
   background: var(--bw-surface); color: var(--bw-ink); cursor: pointer; text-decoration: none;
 }
-.bw-btn:hover { border-color: var(--bw-line-strong); }
-.bw-btn:disabled { opacity: .45; cursor: default; }
+.bw-btn:not(.primary):hover:not(:disabled) { border-color: var(--bw-line-strong); background: var(--bw-select); }
 .bw-btn.primary { background: var(--bw-primary); border-color: var(--bw-primary); color: var(--bw-on-primary); }
 .bw-btn.danger { color: var(--bw-danger); }
 .bw-iconbtn {
   display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0;
   border: 1px solid var(--bw-line); border-radius: var(--bw-radius); background: var(--bw-surface); color: var(--bw-muted); cursor: pointer;
 }
-.bw-iconbtn:hover { border-color: var(--bw-line-strong); color: var(--bw-ink); }
+.bw-iconbtn:hover:not(:disabled) { border-color: var(--bw-line-strong); background: var(--bw-select); color: var(--bw-ink); }
 .bw-iconbtn svg { width: 17px; height: 17px; }
+/* Gesperrt: eigene Farben statt durchscheinend, bei allen Knopfarten gleich */
+.bw-btn:disabled, .bw-iconbtn:disabled { background: var(--bw-disabled); border-color: var(--bw-disabled-line); color: var(--bw-on-disabled); cursor: default; }
 
 /* Eingaben: Schrift immer vom body (.bw). Beschriftung links 104 px, das Feld füllt den Rest */
 .bw-field { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 0 6px; align-items: center; margin: 0 0 6px; }
@@ -213,8 +226,9 @@
 
 /* Fußzeile mit Zoomen und Verschieben (siehe fusszeile-ausschnitt.html) */
 .bw-btn.flat { border-color: transparent; background: none; padding: 2px 7px; white-space: nowrap; }
-.bw-btn.flat:hover:not(:disabled) { background: var(--bw-hover); }
-.bw-btn[aria-pressed="true"], .bw-btn.flat[aria-pressed="true"]:hover:not(:disabled) { background: var(--bw-accent-soft); border-color: var(--bw-accent); }
+.bw-btn.flat:not(.primary):hover:not(:disabled) { border-color: var(--bw-select); }
+/* Eingeschaltet: Balken wie bei der gewählten Zeile einer Liste */
+:is(.bw-btn, .bw-btn.flat:not(.primary):hover, .bw-iconbtn)[aria-pressed="true"]:not(:disabled) { background: var(--bw-select); border-color: var(--bw-line-strong); box-shadow: inset 3px 0 0 var(--bw-accent); }
 .bw-footer {
   display: flex; align-items: center; gap: 12px; min-height: 31px; padding: 2px 8px 2px 12px;
   background: var(--bw-panel); border-top: 1px solid var(--bw-line); color: var(--bw-muted);
@@ -232,6 +246,52 @@
 .bw-stage.pan { cursor: grab; }
 .bw-stage.pan .bw-content { pointer-events: none; }
 .bw-stage.dragging { cursor: grabbing; user-select: none; }
+
+/* Menüs (siehe menue-ausschnitt.html): Leiste, Aufklapp-, Unter- und Rechtsklickmenü */
+.bw-menubar { display: flex; gap: 2px; }
+.bw-menubar > button { padding: 4px 10px; border: 0; border-radius: var(--bw-radius); background: none; color: var(--bw-ink); cursor: pointer; }
+.bw-menubar > button:hover, .bw-menubar > button[aria-expanded="true"] { background: var(--bw-select); }
+.bw-menu {
+  position: fixed; inset: auto; margin: 0; min-width: 200px; max-height: calc(100vh - 16px); overflow: auto; padding: 4px;
+  border: 1px solid var(--bw-line); border-radius: 8px; background: var(--bw-surface); color: var(--bw-ink); box-shadow: var(--bw-shadow);
+}
+.bw-menu-item {
+  display: grid; grid-template-columns: 18px 1fr auto 10px; align-items: center; column-gap: 8px; width: 100%; padding: 6px 8px;
+  border: 0; border-radius: 4px; background: none; color: inherit; text-align: left; white-space: nowrap; cursor: pointer;
+}
+.bw-menu-item > * { grid-row: 1; grid-column: 2; }
+.bw-menu-item > svg, .bw-menu-item > img { grid-column: 1; width: 18px; height: 18px; }
+.bw-menu-item > .bw-menu-key { grid-column: 3; margin-left: 20px; color: var(--bw-muted); }
+.bw-menu-item:hover:not(:disabled), .bw-menu-item:focus, .bw-menu-item[aria-expanded="true"] { background: var(--bw-select); box-shadow: inset 3px 0 0 var(--bw-accent); }
+.bw .bw-menu-item:focus-visible { outline-offset: -2px; }
+.bw-menu-item:disabled { color: var(--bw-on-disabled); cursor: default; }
+.bw-menu-item.danger { color: var(--bw-danger); }
+.bw-menu-item[aria-checked="true"]::before {
+  content: ""; grid-row: 1; grid-column: 1; justify-self: center; width: 5px; height: 10px; margin-top: -3px;
+  border: solid var(--bw-accent); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.bw-menu-item[data-menu]::after {
+  content: ""; grid-row: 1; grid-column: 4; width: 6px; height: 6px;
+  border: solid var(--bw-muted); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg);
+}
+.bw .bw-menu hr { margin: 5px 2px; }
+
+/* Liste (siehe liste-ausschnitt.html) */
+.bw-list { list-style: none; margin: 0; padding: 0; overflow: auto; border: 1px solid var(--bw-line); border-radius: var(--bw-radius-large); background: var(--bw-surface); }
+.bw-list > li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 7px 14px; }
+.bw-list-text { flex: 1; min-width: 0; display: grid; }
+.bw-list-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bw-list-text > small { color: var(--bw-muted); font-size: 13px; }
+.bw-list-actions { display: flex; gap: 4px; flex: none; }
+.bw-list > [role="option"] { cursor: pointer; }
+.bw-list > [role="option"]:hover { background: var(--bw-hover); }
+.bw-list > [role="option"][aria-selected="true"] { background: var(--bw-select); box-shadow: inset 3px 0 0 var(--bw-accent); }
+.bw-list > [aria-disabled="true"], .bw-list > [aria-disabled="true"] small { color: var(--bw-on-disabled); }
+.bw-list > [aria-disabled="true"] { pointer-events: none; }
+.bw .bw-list > :focus-visible { outline-offset: -2px; }
+.bw-list > .bw-list-empty { justify-content: center; color: var(--bw-muted); }
+.bw-list.compact > li { min-height: 28px; padding: 3px 12px; }
+.bw-list.plain { border: 0; border-radius: 0; background: none; }
 
 /* Nur für Bildschirmleser */
 .bw-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
