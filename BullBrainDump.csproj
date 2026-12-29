@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>BullBrainDump</RootNamespace>
+    <AssemblyName>BullBrainDump</AssemblyName>
+    <ApplicationIcon>Assets/BullBrainDump.ico</ApplicationIcon>
+    <Version>1.8.1</Version>
+    <Company>bullworks-at</Company>
+    <DefaultItemExcludes>$(DefaultItemExcludes);publish/**;privat/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Gemeinsame Designvorlage; build.bat holt neue Versionen, siehe bullworks-design.json -->
+    <EmbeddedResource Include="Design/bullworks-design.css" LogicalName="bullworks-design.css" />
+    <!-- Google Material Symbols, siehe Assets/Icons/LICENSE-material-symbols.txt -->
+    <EmbeddedResource Include="Assets/Icons/material-symbols.txt.gz" LogicalName="material-symbols.txt.gz" />
+    <Resource Include="Assets/BullBrainDump.ico" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,63 @@
+<UserControl x:Class="BullBrainDump.Views.DetailPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:BullBrainDump.Views">
+    <Grid>
+        <Border x:Name="Frame" Background="{DynamicResource bw-panel}" BorderBrush="{DynamicResource bw-line}" BorderThickness="1">
+            <DockPanel>
+                <DockPanel x:Name="Header" DockPanel.Dock="Top" Background="Transparent" Cursor="SizeAll"
+                           ToolTip="Ziehen verschiebt den Bereich, an Rändern und in Ecken dockt er an"
+                           MouseLeftButtonDown="OnHeaderDown" MouseMove="OnHeaderMove" MouseLeftButtonUp="OnHeaderUp" LostMouseCapture="OnHeaderLost">
+                    <Button DockPanel.Dock="Right" Content="&#xE711;" Style="{StaticResource ToolButton}" FontSize="11" Width="28" Height="28" Margin="0,6,8,2" Click="OnClose"
+                            ToolTip="Details ausblenden (F4)" AutomationProperties.Name="Details ausblenden" />
+                    <Button x:Name="PlaceButton" DockPanel.Dock="Right" Content="&#xE712;" Style="{StaticResource ToolButton}" Width="28" Height="28" Margin="0,6,2,2" Click="OnPlaceMenu"
+                            ToolTip="Position des Bereichs" AutomationProperties.Name="Position des Detailbereichs" />
+                    <TextBlock x:Name="TitleText" Text="Details" Style="{StaticResource H3}" VerticalAlignment="Center" Margin="14,6,8,2" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <Grid>
+                    <!-- Schmal: alles untereinander. Breit (oben oder unten angedockt): drei Spalten. -->
+                    <ScrollViewer x:Name="StackScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel x:Name="StackHost" Margin="14,4,14,14">
+                            <StackPanel x:Name="NameSection">
+                                <views:FieldRow x:Name="ShortRow" Label="Kurze Bezeichnung">
+                                    <TextBox x:Name="ShortBox" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="120" VerticalScrollBarVisibility="Auto"
+                                             TextChanged="OnShort" LostKeyboardFocus="OnShortLeft" AutomationProperties.Name="Kurze Bezeichnung" ToolTip="Steht auf der Karte" />
+                                </views:FieldRow>
+                                <views:FieldRow x:Name="LongRow" Label="Lange Bezeichnung">
+                                    <TextBox x:Name="LongBox" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" VerticalScrollBarVisibility="Auto"
+                                             TextChanged="OnLong" LostKeyboardFocus="OnFieldLeft" AutomationProperties.Name="Lange Bezeichnung" ToolTip="Erscheint auf der Karte beim Darüberfahren" />
+                                </views:FieldRow>
+                            </StackPanel>
+                            <views:FieldRow x:Name="CategorySection" Label="Kategorien">
+                                <ContentControl x:Name="CategoryHost" Focusable="False" />
+                            </views:FieldRow>
+                            <!-- Attribute aus den Eigenschaften, alphabetisch -->
+                            <StackPanel x:Name="AttributeRows" />
+                        </StackPanel>
+                    </ScrollViewer>
+                    <Grid x:Name="Columns" Visibility="Collapsed" Margin="14,4,4,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ScrollViewer x:Name="Column0" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="0,0,14,0" />
+                        <ScrollViewer x:Name="Column1" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="6,0,14,0" />
+                        <ScrollViewer x:Name="Column2" Grid.Column="2" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="6,0,14,0" />
+                    </Grid>
+                </Grid>
+            </DockPanel>
+        </Border>
+        <!-- Seiten und Ecken zum Ziehen; welche aktiv sind, hängt vom Platz ab -->
+        <Grid x:Name="Grips">
+            <Thumb Tag="L" Width="7" Opacity="0" HorizontalAlignment="Left" Cursor="SizeWE" />
+            <Thumb Tag="R" Width="7" Opacity="0" HorizontalAlignment="Right" Cursor="SizeWE" />
+            <Thumb Tag="T" Height="7" Opacity="0" VerticalAlignment="Top" Cursor="SizeNS" />
+            <Thumb Tag="B" Height="7" Opacity="0" VerticalAlignment="Bottom" Cursor="SizeNS" />
+            <Thumb Tag="LT" Width="15" Height="15" Opacity="0" HorizontalAlignment="Left" VerticalAlignment="Top" Cursor="SizeNWSE" />
+            <Thumb Tag="RT" Width="15" Height="15" Opacity="0" HorizontalAlignment="Right" VerticalAlignment="Top" Cursor="SizeNESW" />
+            <Thumb Tag="LB" Width="15" Height="15" Opacity="0" HorizontalAlignment="Left" VerticalAlignment="Bottom" Cursor="SizeNESW" />
+            <Thumb Tag="RB" Width="15" Height="15" Opacity="0" HorizontalAlignment="Right" VerticalAlignment="Bottom" Cursor="SizeNWSE" />
+        </Grid>
+    </Grid>
+</UserControl>

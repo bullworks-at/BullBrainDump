@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<opml version="1.0">
+  <head>
+    <title>Umzug</title>
+    <dateModified>Mon, 28 Dec 2026 15:04:05 GMT</dateModified>
+  </head>
+  <body>
+    <outline text="Umzug" _categories="Dringend|Muss bis Monatsende erledigt sein|priority_high|#D32F2F;Telefon|Anrufen|call|#0288D1;Am Umzugstag|Erst am Tag selbst|local_shipping|#EF6C00;Erledigt||check_circle|#2E9E4F" _attributes="description|Beschreibung|LongText|1|">
+      <outline text="Alte Wohnung">
+        <outline text="Kündigen" category="Dringend" />
+        <outline text="Schlüssel zurückgeben" category="Am Umzugstag" />
+        <outline text="Zählerstände ablesen" category="Am Umzugstag" />
+      </outline>
+      <outline text="Neue Wohnung">
+        <outline text="Internet anmelden" category="Dringend,Telefon" />
+        <outline text="Küche ausmessen" description="Auch die Höhe der Fensterbank messen." />
+        <outline text="Lampen montieren" />
+      </outline>
+      <outline text="Transport">
+        <outline text="Kartons besorgen" category="Erledigt" />
+        <outline text="Transporter mieten" category="Dringend" />
+        <outline text="Helfer fragen" category="Telefon" />
+      </outline>
+      <outline text="Ämter">
+        <outline text="Ummelden" />
+        <outline text="Nachsendeauftrag" />
+      </outline>
+    </outline>
+  </body>
+</opml>

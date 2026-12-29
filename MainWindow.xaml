@@ -1,0 +1,10 @@
+<Window x:Class="BullBrainDump.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="BullBrainDump" Width="1360" Height="840" MinWidth="860" MinHeight="520"
+        Icon="Assets/BullBrainDump.ico" AllowDrop="True"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
+        Background="{DynamicResource bw-bench}" Foreground="{DynamicResource bw-ink}"
+        FontFamily="{DynamicResource bw-font}" FontSize="{DynamicResource bw-text}">
+    <ContentControl x:Name="Host" Focusable="False" />
+</Window>

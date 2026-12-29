@@ -1,0 +1,10 @@
+bin/
+obj/
+publish/
+.vs/
+*.user
+*.tmp
+privat/
+# Eigene Karten nie hochladen, nur die Beispiele
+*.opml
+!Beispiele/*.opml
