@@ -10,7 +10,7 @@
     <RootNamespace>BullBrainDump</RootNamespace>
     <AssemblyName>BullBrainDump</AssemblyName>
     <ApplicationIcon>Assets/BullBrainDump.ico</ApplicationIcon>
-    <Version>1.13.0</Version>
+    <Version>1.13.1</Version>
     <Company>bullworks-at</Company>
     <!-- Die EXE sucht .NET zuerst im Unterordner "dotnet" (legt BullBrainDump-Setup.exe an, wenn .NET 10 fehlt), dann das
          installierte. Das wirkt nur ohne PublishSingleFile, deshalb baut der Workflow das Paket für das Setup aus einzelnen Dateien. -->
